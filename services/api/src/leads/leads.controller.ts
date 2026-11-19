@@ -658,8 +658,8 @@ export class LeadsController {
     // detail rather than repeating it.
     const firstName = name.trim().split(/\s+/)[0] ?? name;
     const body = topic
-      ? `Hi ${firstName}, a reminder: you are speaking at Dialect Library Connect 2026 on "${topic}". October 2026, online. Details are in your email.`
-      : `Hi ${firstName}, a reminder about Dialect Library Connect 2026 -- October 2026, online. Details are in your email.`;
+      ? `Hi ${firstName}, a reminder: you are speaking at Dialect Library Connect 2026 on "${topic}". February 2027, online. Details are in your email.`
+      : `Hi ${firstName}, a reminder about Dialect Library Connect 2026 -- February 2027, online. Details are in your email.`;
     try {
       await this.sms.sendTransactional(user.phoneNumber, body);
       return true;

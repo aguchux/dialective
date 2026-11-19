@@ -3459,7 +3459,7 @@ model PlatformSettings {
   connectEventYear                           String    @default("2026")
   connectHeroTitle                           String? // overrides the default "Dialect Library Connect <year>" headline
   connectHeroSubtitle                        String? // e.g. "Our first contributor webinar"
-  connectHeroDateLabel                       String? // free text, e.g. "October 2026 - Online"; the exact date is usually not fixed when the hero first goes up
+  connectHeroDateLabel                       String? // free text, e.g. "February 2027 - Online"; the exact date is usually not fixed when the hero first goes up
   connectHeroCtaLabel                        String? // defaults to "Reserve your place"
   connectHeroUrl                             String? // where the hero links; defaults to CONNECT_FRONTEND_URL
   connectHeroImageBucket                     String? // bucket+key rather than a URL, same reasoning as topBannerImageBucket

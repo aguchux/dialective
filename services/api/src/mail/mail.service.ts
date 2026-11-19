@@ -1112,7 +1112,7 @@ function connectRegistrationHtml(
     : '';
   return `${opening}
 ${speakerLine}
-<p>The event is planned for <strong>October 2026</strong> and will be held online. We will email the exact date, time and joining link as soon as they are confirmed.</p>
+<p>The event is planned for <strong>February 2027</strong> and will be held online. We will email the exact date, time and joining link as soon as they are confirmed.</p>
 <p>See you there.</p>`;
 }
 
@@ -1132,7 +1132,7 @@ function connectRegistrationText(
     : '';
   return `${opening}
 ${speakerLine}
-The event is planned for October 2026 and will be held online. We will email the exact date, time and joining link as soon as they are confirmed.
+The event is planned for February 2027 and will be held online. We will email the exact date, time and joining link as soon as they are confirmed.
 
 See you there.`;
 }
@@ -1230,7 +1230,7 @@ function connectReminderHtml(
   return `<p>Hi ${escapeHtml(name)}, a reminder about <strong>Dialect Library Connect 2026</strong>.</p>
 ${topicLine}
 ${note}
-<p>The event takes place in <strong>October 2026</strong>, online. We will send the joining link before the day.</p>
+<p>The event takes place in <strong>February 2027</strong>, online. We will send the joining link before the day.</p>
 <p>See you there.</p>`;
 }
 
@@ -1243,7 +1243,7 @@ function connectReminderText(
   const topicLine = topic ? `\nYou are speaking on: ${topic}\n` : '';
   return `Hi ${name}, a reminder about Dialect Library Connect 2026.
 ${topicLine}${note}
-The event takes place in October 2026, online. We will send the joining link before the day.
+The event takes place in February 2027, online. We will send the joining link before the day.
 
 See you there.`;
 }

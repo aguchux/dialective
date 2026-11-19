@@ -3,7 +3,7 @@ import './globals.css';
 
 const title = 'Dialect Library Connect 2026 | First Contributor Webinar';
 const description =
-  'Join our first contributor webinar in October 2026. Meet the people building inclusive voice AI, reserve a free place, or apply to speak.';
+  'Join our first contributor webinar in February 2027. Meet the people building inclusive voice AI, reserve a free place, or apply to speak.';
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://connect.dialectlibrary.com'),

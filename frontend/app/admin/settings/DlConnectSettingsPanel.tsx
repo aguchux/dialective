@@ -263,7 +263,7 @@ export function DlConnectSettingsPanel() {
               className={inputClass}
               id="connect-hero-date-label"
               onChange={(event) => setConnectHeroDateLabel(event.target.value)}
-              placeholder="October 2026"
+              placeholder="February 2027"
               value={connectHeroDateLabel}
             />
           </label>

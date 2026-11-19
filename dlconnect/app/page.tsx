@@ -393,7 +393,7 @@ export default function Home() {
             <p className="eyebrow">People <span /> Languages <span /> More inclusive AI</p>
             <h1>DIALECT LIBRARY<br /><em>CONNECT</em> 2026</h1>
             <p className="hero-subtitle">Our First Contributor Webinar</p>
-            <p className="hero-date">October 2026 · Online</p>
+            <p className="hero-date">February 2027 · Online</p>
             <p className="hero-description">Meet the voices building inclusive AI, learn what&apos;s next, and connect with the Dialect Library community.</p>
             <div className="hero-actions">
               <a className="button button-glow" href="#register">Register to Attend <ArrowRight size={17} /></a>
@@ -480,9 +480,9 @@ export default function Home() {
           </div>
         </section>
 
-        <section className="agenda-band" id="schedule"><div className="agenda-inner content-width"><div className="agenda-intro"><span className="section-kicker">Event agenda</span><h2>A day of ideas, voices and community</h2><p>October 2026 · Online. Exact date and times will be announced to registrants.</p></div><div className="agenda-steps">{agenda.map((item) => { const Icon = item.icon; return <div className="agenda-step" key={item.title}><span className="agenda-icon"><Icon size={21} /></span><span className="agenda-time">{item.time}</span><strong>{item.title}</strong><small>{item.detail}</small></div>; })}</div></div></section>
+        <section className="agenda-band" id="schedule"><div className="agenda-inner content-width"><div className="agenda-intro"><span className="section-kicker">Event agenda</span><h2>A day of ideas, voices and community</h2><p>February 2027 · Online. Exact date and times will be announced to registrants.</p></div><div className="agenda-steps">{agenda.map((item) => { const Icon = item.icon; return <div className="agenda-step" key={item.title}><span className="agenda-icon"><Icon size={21} /></span><span className="agenda-time">{item.time}</span><strong>{item.title}</strong><small>{item.detail}</small></div>; })}</div></div></section>
 
-        <section className="faq-section content-width" id="faq"><div><span className="section-kicker">Frequently asked questions</span><h2>Good to know</h2><p>More details will be shared with everyone on the interest list.</p></div><div className="faq-list"><details><summary>Is the webinar free?</summary><p>Yes. There is no fee to join Dialect Library Connect 2026.</p></details><details><summary>When and where will it happen?</summary><p>The event is planned for October 2026 and will be held online. The exact date, time and joining link will be emailed after they are confirmed.</p></details><details><summary>Can I apply to speak?</summary><p>Yes. Tell us your topic and what you would like to share. Speaker applications are reviewed by the Dialect Library team; submitting one does not guarantee a speaking slot.</p></details><details><summary>Do I need a Dialect Library account?</summary><p>No account is required to indicate interest or apply to speak.</p></details></div></section>
+        <section className="faq-section content-width" id="faq"><div><span className="section-kicker">Frequently asked questions</span><h2>Good to know</h2><p>More details will be shared with everyone on the interest list.</p></div><div className="faq-list"><details><summary>Is the webinar free?</summary><p>Yes. There is no fee to join Dialect Library Connect 2026.</p></details><details><summary>When and where will it happen?</summary><p>The event is planned for February 2027 and will be held online. The exact date, time and joining link will be emailed after they are confirmed.</p></details><details><summary>Can I apply to speak?</summary><p>Yes. Tell us your topic and what you would like to share. Speaker applications are reviewed by the Dialect Library team; submitting one does not guarantee a speaking slot.</p></details><details><summary>Do I need a Dialect Library account?</summary><p>No account is required to indicate interest or apply to speak.</p></details></div></section>
       </main>
 
       <footer className="site-footer"><div className="content-width footer-inner"><Brand /><p>Different voices. A brighter tomorrow.</p><div><a href="https://www.dialectlibrary.com/privacy">Privacy</a><a href="https://www.dialectlibrary.com/terms">Terms</a><a href="mailto:hello@dialectlibrary.com">Contact</a></div></div></footer>
@@ -536,7 +536,7 @@ export default function Home() {
             </p>
             <div className="result-meta">
               <CalendarCheck size={17} />
-              <span>October 2026 · Online · We will email the date, time and joining link once confirmed.</span>
+              <span>February 2027 · Online · We will email the date, time and joining link once confirmed.</span>
             </div>
             <button className="button button-primary" onClick={() => setResult(null)} type="button">
               Done
@@ -557,7 +557,7 @@ export default function Home() {
               <div>
                 <span className="section-kicker">Connect 2026</span>
                 <h2 id="attend-modal-title">Reserve your place</h2>
-                <p>Free to attend. October 2026, online.</p>
+                <p>Free to attend. February 2027, online.</p>
               </div>
               <button type="button" aria-label="Close" onClick={() => setAttendOpen(false)}>
                 <X size={22} />
