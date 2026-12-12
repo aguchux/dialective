@@ -7,3 +7,5 @@ coverage
 __pycache__
 *.tsbuildinfo
 package-lock.json
+.expo
+expo-env.d.ts

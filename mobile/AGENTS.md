@@ -1,0 +1,108 @@
+# Dialect Library Trainer (mobile)
+
+The native trainer app for Dialect Library: Expo SDK 58, React Native 0.88,
+Expo Router, TanStack Query. Plan, scope and v2 backlog:
+`../docs/MOBILE-APP-PLAN.md`. Repo-wide rules: `../AGENTS.md`. Those rules
+apply here too.
+
+## Guardrails specific to this app
+
+- **No backend of its own.** Every call goes to `api` under `/api/v1`
+  (`src/lib/api.ts`). If a feature needs data no route provides, add an
+  `api` endpoint in its own change. Don't work around it in the client.
+- **`api` owns identity.** The app stores the token pair `api` issues
+  (SecureStore only, never AsyncStorage). It never mints, decodes or trusts a
+  JWT for authorization, and never calls `/auth/oauth-callback` or
+  `/auth/magic-link/callback`. Those routes are server-to-server.
+- **Keep the refresh single-flight.** `refreshSession()` shares one in-flight
+  `/auth/refresh` call. `api` revokes the whole token family when a rotated
+  refresh token is presented twice, so parallel refreshes sign the user out
+  everywhere.
+- **Uploads use the server's key.** Ask `POST /words/recordings/upload-url`,
+  PUT raw bytes with exactly the signed `Content-Type`, then submit with the
+  returned `bucket`/`key`. Never build an object key on the device. Delete
+  the local take after a successful submit.
+- **Training rules mirror the web.** Time budget, noise thresholds, consent
+  text, and the QRAC / required-courses / insufficient-balance /
+  `NO_WORDS_AVAILABLE` branches match
+  `frontend/components/trainer/WordTrainingDialog.tsx`. Change both together.
+  The pure rules live in `src/features/training/training-rules.ts`, with tests.
+- **Fund-moving flows stay on the web** in v1 (deposits, withdrawals, payout
+  accounts, P2P, KYC). They open through `openWeb()` in `src/lib/links.ts`.
+  Don't add a native one without a dedicated review of the OTP, KYC and ledger
+  flows.
+- **Display terminology:** "Dial" in prose, "DL" as the unit (`formatDl`).
+- **Not part of the root npm workspaces.** This is a standalone project with
+  its own lockfile. `.npmrc` sets `legacy-peer-deps`, because expo-router's
+  web-only deps pin `react-dom` one patch ahead of `react`.
+
+## Layout
+
+```
+src/app/            Expo Router routes only
+  _layout.tsx       providers + Stack.Protected guards (signed out / onboarding / app)
+  (auth)/           login, register, verify-otp, forgot-password
+  onboarding.tsx    country / dialect / subdialect
+  (tabs)/           Home, Recordings, Wallet (read-only), Profile
+  train.tsx         full-screen training loop
+src/auth/           AuthProvider (session restore, login/OTP, sign out)
+src/lib/            api client, token store, errors, types, queries, format, links
+src/features/training/  recorder hook, upload, QRAC sheet, pure rules + tests
+src/components/     UI primitives, SelectField
+```
+
+## Checks before finishing
+
+```bash
+npm run typecheck   # tsc --noEmit (typed routes appear after one `npx expo start`)
+npm run lint        # expo lint
+npm test            # node:test unit tests (src/**/*.test.ts)
+npx expo-doctor
+```
+
+Point a dev build at a local api with `EXPO_PUBLIC_API_BASE_URL` in
+`.env.local` (gitignored). It defaults to `https://api.dialectlibrary.com`.
+
+---
+
+This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
+
+## Expo has changed — do not trust your training data
+
+Expo ships breaking changes every SDK release. APIs you remember are likely renamed, moved, or removed. Before writing any code that touches an Expo, EAS, or React Native API:
+
+1. Read the major version of the `expo` package in `package.json`.
+2. Fetch the matching versioned docs: `https://docs.expo.dev/versions/v<major>.0.0/`
+3. For anything else, fetch https://docs.expo.dev/llms.txt — an index of all Expo docs with corrections to common LLM misconceptions. Follow its links to the specific page you need; never answer from memory.
+
+## Commands
+
+Use `bunx` instead of `npx` if the project uses bun (`bun.lock` present).
+
+```bash
+npx expo install <package>  # ALWAYS use instead of npm/yarn/pnpm/bun add — resolves SDK-compatible versions
+npx expo start              # start the dev server
+npx expo lint               # lint
+npx tsc --noEmit            # typecheck
+npx expo-doctor             # diagnose dependency and config issues
+npx expo install --fix      # fix incompatible package versions
+```
+
+Run lint and typecheck before declaring any task done.
+
+## Navigation & Routing
+
+- Use **Expo Router** for all navigation. Routes live in `src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`.
+- Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
+- Docs: https://docs.expo.dev/router/introduction.md
+
+## Building with EAS
+
+Use EAS to build, sign, and submit the app in the cloud (`eas build`, `eas submit`) and to ship over-the-air updates (`eas update`) — no local Xcode or Android Studio required. Run EAS CLI as `bunx eas-cli <command>` in Bun projects, or `npx eas-cli@latest <command>` otherwise; substitute that for bare `eas` in docs examples.
+Docs: https://docs.expo.dev/eas/index.md
+
+## Rules
+
+- If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
+- Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
+- Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md

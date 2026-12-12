@@ -197,6 +197,7 @@ in-cluster. The old `hosoptima-prod` cluster's `dai` namespace is parked
 ├── reports/waxal/                     # generated benchmark JSON + summary.md (committed)
 ├── chatdialect/                       # self-contained sibling monorepo -- own AGENTS.md, own Vercel project
 ├── community/                         # community.dialectlibrary.com -- own Next.js app, own Vercel project (see "Community" below)
+├── mobile/                            # trainer app -- Expo/React Native, standalone (not an npm workspace), own AGENTS.md (see "Mobile app" below)
 └── tests/
 ```
 
@@ -458,7 +459,7 @@ apply -k` alone is not how a code change reaches production.** Use
 workload image to it.
 
 Why the committed manifests can't just carry the SHA: **a commit cannot contain
-its own SHA.** A `newTag:` checked into git could only ever name an *earlier*
+its own SHA.** A `newTag:` checked into git could only ever name an _earlier_
 commit's image, so every apply would deploy the previous build while looking
 precise — worse than `:latest`, because it reads as intentional. This is the
 same reason `prisma-deploy.yml` substitutes its image tag at run time instead of
@@ -537,6 +538,23 @@ native binary that cannot resolve an MSYS `/h/...` path.
 
 **Admin surface — not yet built:** community moderation (posts, reports, spaces, tags, users, announcements, moderation log) is planned to live inside the main app's existing `/admin` panel (`frontend/app/admin/community/...`), gated by the same `Role.ADMIN` check as every other admin surface — not inside the `community/` app itself. Until that ships, the backend's `admin/community/*` routes exist but have no frontend consumer.
 
+### Mobile app (`mobile/`)
+
+A native trainer app (Expo SDK 58, React Native, Expo Router), planned in
+`docs/MOBILE-APP-PLAN.md` with its own guardrails in `mobile/AGENTS.md`. It is
+a second client of `api`, exactly like `frontend/`: no backend of its own, no
+database access, and it holds identity only as the token pair `api` issues
+(stored in SecureStore). It covers login/2FA/register, onboarding, the
+word-training loop (the same rules as `WordTrainingDialog.tsx`; change both
+together), recordings, and a **read-only** wallet. Fund-moving flows
+(deposits, withdrawals, payout accounts, P2P, KYC) open the web app instead.
+Native requests send no `Origin`, so `CORS_ALLOWED_ORIGINS` needs no entry
+for it. It ships through EAS Build/Submit, not this repo's k8s or Vercel.
+Two `api` behaviours it depends on, which must not change silently: the
+`audio/mp4` upload content type, and the top-level forwarding of extra error
+fields (`qracRequired`, `requiredCourses`, `insufficientBalance`) by
+`HttpExceptionFilter`.
+
 ### AI support assistant (`services/api/src/assistant/`, `frontend/components/AiAssistantWidget.tsx`)
 
 A knowledge-base-grounded LLM chat widget (`POST assistant/chat`, `GET assistant/thread`), gated on/off via `PlatformSettingsService.getSupportChatSettings()`'s `mode` (`'AI'` vs. a human-staffed mode). Available both signed-in (`OptionalJwtAuthGuard`, persisted `AssistantConversation`/`AssistantMessage` per user, admin-reviewable at `assistant/admin/conversations`) and to anonymous visitors (no persistence — the client resends its own transcript each turn, and only `user`-role turns from that client-supplied history are trusted server-side; a fabricated `assistant` turn is a stronger prompt-injection vector than an equivalent user message and is stripped in `sanitizeGuestHistory`). Separate daily quotas: 60 messages/day for authenticated users (counted from persisted rows, works across replicas without extra infra), 15/day for anonymous callers (Redis-counted by IP, since there's no stable identity).
@@ -588,6 +606,11 @@ cd frontend && npm install && npm run dev
 
 # Deploy the frontend (Vercel, not docker/kubectl)
 cd frontend && vercel deploy --prod
+
+# Mobile trainer app (Expo; standalone, not an npm workspace)
+cd mobile && npm install && npx expo start
+cd mobile && npm run typecheck && npm run lint && npm test
+cd mobile && npx eas-cli@latest build --profile development   # dev build (native modules)
 
 # Build a NestJS service image
 docker build -t your-registry/api:latest services/api/
@@ -654,7 +677,7 @@ npm run format:check
 8. **New sensitive/admin routes are guarded** — `@UseGuards(JwtAuthGuard)` at minimum, `@UseGuards(JwtAuthGuard, RolesGuard)` + `@Roles(Role.ADMIN)` (in that order) for admin-only routes.
 9. **Refresh-token rotation preserved** — any change to `AuthService.refresh`/`logout` keeps rotate-on-use + family-revocation-on-replay intact.
 10. **Financial ledger invariants preserved** — any wallet, withdrawal, payout, tokenomics/reserve, distributor allocation, or P2P escrow change uses atomic balance guards (`updateMany` with a `gte` condition, not read-then-write) and writes the mutation + ledger/operation entry in the same Prisma transaction. P2P accepted-trade cancellation must keep the grace-window behavior.
-11. **A new service image is deployable** — a new `golojan/dialect-*` image referenced from a manifest is added to `docker-publish.yml`'s build matrix *and* to `k8s/deploy.sh`'s `PINNED_IMAGES`. In the matrix but not the script means it silently stays on `:latest`; in the script but not the matrix means it 404s at pull time and the workload goes down.
+11. **A new service image is deployable** — a new `golojan/dialect-*` image referenced from a manifest is added to `docker-publish.yml`'s build matrix _and_ to `k8s/deploy.sh`'s `PINNED_IMAGES`. In the matrix but not the script means it silently stays on `:latest`; in the script but not the matrix means it 404s at pull time and the workload goes down.
 12. **Prisma migrations travel with the code that needs them** — a schema change ships in the same PR/push as the code depending on it; remember `prisma-deploy.yml` applies to production automatically on push to `main` (see "CI/CD"), so a bad migration is a production incident, not a staging one.
 13. **Voice Stream identity boundaries respected** — subscriber-org auth (`SubscriberUser`/`subscriber-auth/`) is a separate system from trainer/admin auth; don't reuse `JwtAuthGuard`/`Role` assumptions there without checking what the Voice Stream module actually guards with.
 14. **Docs updated** — if you change the architecture (new service, new stream, new scoring approach, financial flow, or admin-gated setting), update the relevant `docs/*.md` or this file alongside the code, not as a follow-up.
