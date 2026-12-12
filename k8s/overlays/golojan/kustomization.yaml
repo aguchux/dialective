@@ -31,6 +31,11 @@ kind: Kustomization
 # env files, not two copies to drift), except DATABASE_URL, which is merged
 # in from secrets/postgres.env here (gitignored; see postgres.env.example).
 #
+# Migrations: prisma-deploy.yml (KUBE_CONFIG = a kubeconfig for the
+# ci-deployer ServiceAccount in ci-deployer-rbac.yaml) runs its release Job
+# against postgres-migrate-creds, the direct Neon URL from
+# secrets/postgres-migrate.env.
+#
 # Deploy (pins every image to one commit SHA, same as prod):
 #   KUBECONFIG=terraform/golojancluster-kubeconfig.yaml \
 #     OVERLAY=k8s/overlays/golojan k8s/deploy.sh
@@ -49,12 +54,21 @@ resources:
   - ../prod
   - ingresses.yaml
   - consensus-scorer-config.yaml
+  - ci-deployer-rbac.yaml
 
 secretGenerator:
   - name: postgres-creds
     behavior: merge
     envs:
       - secrets/postgres.env
+  # Neon's DIRECT URL, for prisma-deploy.yml's release Job only (migrate
+  # needs session advisory locks the pooler drops). Unhashed so the workflow
+  # can name it, and so changing it doesn't restart every workload.
+  - name: postgres-migrate-creds
+    envs:
+      - secrets/postgres-migrate.env
+    options:
+      disableNameSuffixHash: true
 
 patches:
   - target:

@@ -83,6 +83,13 @@ in-cluster. The old `hosoptima-prod` cluster's `dai` namespace is parked
   `postgres-creds.connection_string` from `secrets/postgres.env` (gitignored;
   the **pooled** Neon URL). Migrations and `pg_restore` need the **direct**
   endpoint (host without `-pooler`).
+- **Migrations:** `prisma-deploy.yml` targets this cluster. The `KUBE_CONFIG`
+  repo secret is a kubeconfig for the `ci-deployer` ServiceAccount
+  (`ci-deployer-rbac.yaml`, scoped to what the workflow does in `dai`), not
+  an admin one. The release Job reads the unhashed `postgres-migrate-creds`
+  Secret (Neon **direct** URL, from gitignored `secrets/postgres-migrate.env`)
+  in preference to the app's pooled `postgres-creds`. Rotating the Neon
+  password means updating both env files.
 - **Shared node:** one `s-8vcpu-16gb` node also runs the afrippa, bitocard,
   crowdctv and golojan namespaces. Worker KEDA maxima are capped in the
   overlay (whisper 1, vosk 2, quality-gate 4, prompt-audio 1) so `dai` can't

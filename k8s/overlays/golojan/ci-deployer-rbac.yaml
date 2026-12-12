@@ -1,0 +1,54 @@
+# Identity for .github/workflows/prisma-deploy.yml (the KUBE_CONFIG repo
+# secret is a kubeconfig for this ServiceAccount, not an admin one). It can
+# only do what that workflow does, only in `dai`: read deployment/api to
+# find the postgres secret name, read the two postgres secrets, create and
+# watch the prisma-release Job, and read its pods, logs and events.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ci-deployer
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: ci-deployer
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get"]
+  # Existence check only; the workflow never reads secret data.
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get"]
+    resourceNames: ["postgres-migrate-creds"]
+  - apiGroups: ["batch"]
+    resources: ["jobs"]
+    verbs: ["create", "get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["pods", "events"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["pods/log"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: ci-deployer
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: ci-deployer
+subjects:
+  - kind: ServiceAccount
+    name: ci-deployer
+---
+# Long-lived token for the kubeconfig. Revoke by deleting this Secret
+# (kubernetes recreates nothing; recreate it and re-set KUBE_CONFIG).
+apiVersion: v1
+kind: Secret
+metadata:
+  name: ci-deployer-token
+  annotations:
+    kubernetes.io/service-account.name: ci-deployer
+type: kubernetes.io/service-account-token

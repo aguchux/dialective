@@ -61,12 +61,21 @@ jobs:
             exit 1
           fi
 
-          POSTGRES_SECRET=$(kubectl get deployment api --namespace dai \
-            -o jsonpath='{.spec.template.spec.containers[?(@.name=="api")].env[?(@.name=="DATABASE_URL")].valueFrom.secretKeyRef.name}')
-          if ! printf '%s' "$POSTGRES_SECRET" | grep -Eq '^postgres-creds-[a-z0-9]+$'; then
-            echo "Could not resolve the Kustomize-generated Postgres Secret from deployment/api" >&2
-            exit 1
+          # golojancluster (k8s/overlays/golojan): the app's postgres-creds is
+          # Neon's POOLED URL, which `migrate deploy` cannot use (its advisory
+          # locks need a session). The overlay ships the direct URL as the
+          # unhashed postgres-migrate-creds; prefer it whenever it exists.
+          if kubectl get secret postgres-migrate-creds --namespace dai >/dev/null 2>&1; then
+            POSTGRES_SECRET=postgres-migrate-creds
+          else
+            POSTGRES_SECRET=$(kubectl get deployment api --namespace dai \
+              -o jsonpath='{.spec.template.spec.containers[?(@.name=="api")].env[?(@.name=="DATABASE_URL")].valueFrom.secretKeyRef.name}')
+            if ! printf '%s' "$POSTGRES_SECRET" | grep -Eq '^postgres-creds-[a-z0-9]+$'; then
+              echo "Could not resolve the Kustomize-generated Postgres Secret from deployment/api" >&2
+              exit 1
+            fi
           fi
+          echo "Using database secret $POSTGRES_SECRET"
 
           JOB_NAME=$(
             sed \
