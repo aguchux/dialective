@@ -242,6 +242,7 @@ model User {
   distributorAllocations            DistributorAllocation[]          @relation("DistributorAllocations")
   distributorAllocationsGranted     DistributorAllocation[]          @relation("DistributorAllocationsGranted")
   notifications                     UserNotification[]
+  pushDevices                       PushDevice[]
   authoredSystemUpdates             SystemUpdate[]                   @relation("SystemUpdateAuthor")
   adminSmsSent                      AdminSmsMessage[]                @relation("AdminSmsSender")
   adminSmsReceived                  AdminSmsMessage[]                @relation("AdminSmsRecipient")
@@ -411,6 +412,31 @@ model UserNotification {
   @@unique([userId, updateId])
   @@index([userId, readAt, createdAt])
   @@map("user_notifications")
+}
+
+enum PushPlatform {
+  IOS
+  ANDROID
+}
+
+/// A mobile device registered for push notifications. `token` is the Expo
+/// push token (ExponentPushToken[...]) the trainer app obtains on the device;
+/// api sends through Expo's push service, which holds the FCM/APNs
+/// credentials in EAS. A token belongs to whichever user registered it last:
+/// signing in as someone else on the same phone moves the row, so one device
+/// never receives two accounts' notifications.
+model PushDevice {
+  id         String       @id @default(uuid())
+  userId     String
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token      String       @unique
+  platform   PushPlatform
+  appVersion String?
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+
+  @@index([userId])
+  @@map("push_devices")
 }
 
 enum AdminSmsStatus {

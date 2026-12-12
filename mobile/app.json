@@ -10,23 +10,22 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.dialectlibrary.trainer",
+      "bundleIdentifier": "com.golojan.dialectlibrary",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
-      "package": "com.dialectlibrary.trainer",
+      "package": "com.golojan.dialectlibrary.android",
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/android-icon-foreground.png"
       },
       "predictiveBackGestureEnabled": false,
-      "permissions": [
-        "android.permission.RECORD_AUDIO",
-        "android.permission.MODIFY_AUDIO_SETTINGS",
-        "android.permission.FOREGROUND_SERVICE",
-        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW"
       ]
     },
     "web": {
@@ -37,7 +36,16 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "Dialect Library records your voice when you speak words and sentences in your dialect during training."
+          "microphonePermission": "Dialect Library records your voice when you speak words and sentences in your dialect during training.",
+          "enableBackgroundPlayback": false
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#6a18a8",
+          "defaultChannel": "default"
         }
       ],
       "expo-secure-store",

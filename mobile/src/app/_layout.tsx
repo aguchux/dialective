@@ -8,6 +8,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthProvider, useAuth } from '@/auth/AuthProvider';
 import { Body, Button, Centered, Title } from '@/components/ui';
+import { usePushNotifications } from '@/features/notifications/push';
 import { ApiError } from '@/lib/errors';
 import { useTheme } from '@/theme';
 
@@ -43,6 +44,10 @@ export default function RootLayout() {
 function RootNavigator() {
   const { status, user, retryBoot, signOut } = useAuth();
   const t = useTheme();
+  const signedIn = status === 'signedIn' && !!user;
+  const onboarded = signedIn && user.onboardingComplete;
+
+  usePushNotifications(onboarded);
 
   useEffect(() => {
     if (status !== 'loading') void SplashScreen.hideAsync();
@@ -67,9 +72,6 @@ function RootNavigator() {
       </Centered>
     );
   }
-
-  const signedIn = status === 'signedIn' && !!user;
-  const onboarded = signedIn && user.onboardingComplete;
 
   return (
     <Stack

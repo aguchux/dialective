@@ -13,8 +13,9 @@ function setup() {
       groupBy: jest.fn().mockResolvedValue([]),
     },
   };
-  const service = new NotificationsService(prisma as never);
-  return { service, prisma };
+  const push = { sendToUsers: jest.fn().mockResolvedValue(undefined) };
+  const service = new NotificationsService(prisma as never, push as never);
+  return { service, prisma, push };
 }
 
 describe('NotificationsService.listAdminUpdates', () => {

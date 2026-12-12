@@ -129,4 +129,5 @@ export const api = {
   post: <T>(path: string, body?: unknown, auth = true) =>
     apiRequest<T>(path, { method: 'POST', body: body ?? {}, auth }),
   patch: <T>(path: string, body?: unknown) => apiRequest<T>(path, { method: 'PATCH', body }),
+  put: <T>(path: string, body?: unknown) => apiRequest<T>(path, { method: 'PUT', body }),
 };

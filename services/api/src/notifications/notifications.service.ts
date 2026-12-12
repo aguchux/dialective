@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { Prisma, SystemUpdateKind, SystemUpdateSourceType, UserStatus } from '@dialectiva/db';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateSystemUpdateDto } from './dto/create-system-update.dto';
+import { PushService } from './push.service';
 
 const PAGE_SIZE = 25;
 
@@ -18,7 +19,10 @@ interface PublishUpdateInput {
 
 @Injectable()
 export class NotificationsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly push: PushService,
+  ) {}
 
   async createManualUpdate(authorId: string, dto: CreateSystemUpdateDto) {
     return this.publishUpdate({
@@ -104,6 +108,16 @@ export class NotificationsService {
       }
       return update;
     });
+
+    // Mobile push mirrors the inbox fan-out (same recipients, same opt-outs).
+    // Not awaited: it runs after commit and must not hold up the publisher.
+    if (recipients.length) {
+      void this.push.sendToUsers(recipientWhere(input.kind), {
+        title,
+        body: message,
+        data: { href: result.href, updateId: result.id },
+      });
+    }
 
     return { updateId: result.id, recipients: recipients.length, duplicate: false };
   }

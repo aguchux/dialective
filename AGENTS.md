@@ -549,7 +549,11 @@ word-training loop (the same rules as `WordTrainingDialog.tsx`; change both
 together), recordings, and a **read-only** wallet. Fund-moving flows
 (deposits, withdrawals, payout accounts, P2P, KYC) open the web app instead.
 Native requests send no `Origin`, so `CORS_ALLOWED_ORIGINS` needs no entry
-for it. It ships through EAS Build/Submit, not this repo's k8s or Vercel.
+for it. Push notifications: the app registers its Expo push token
+(`PushDevice`, `PUT /notifications/push-devices`), and `NotificationsService.publishUpdate`
+fans each `SystemUpdate` out to Expo's push service via `PushService`
+(`services/api/src/notifications/push.service.ts`), best effort and after
+commit. FCM/APNs credentials live in EAS, not in `api`. It ships through EAS Build/Submit, not this repo's k8s or Vercel.
 Two `api` behaviours it depends on, which must not change silently: the
 `audio/mp4` upload content type, and the top-level forwarding of extra error
 fields (`qracRequired`, `requiredCourses`, `insufficientBalance`) by

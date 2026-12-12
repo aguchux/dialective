@@ -1,0 +1,101 @@
+import Constants from 'expo-constants';
+import * as Device from 'expo-device';
+import * as Notifications from 'expo-notifications';
+import { AndroidImportance } from 'expo-notifications';
+import * as WebBrowser from 'expo-web-browser';
+import { useEffect, useRef } from 'react';
+import { Platform } from 'react-native';
+
+import { api } from '@/lib/api';
+import { WEB_BASE_URL } from '@/lib/config';
+
+import { pushTargetUrl } from './push-target';
+
+/**
+ * Push notifications. api sends through Expo's push service to the Expo push
+ * token registered here (PUT /notifications/push-devices); FCM and APNs
+ * credentials live in the EAS project, never in the app or api.
+ */
+
+// Show notifications that arrive while the app is open, too.
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowBanner: true,
+    shouldShowList: true,
+    shouldPlaySound: true,
+    shouldSetBadge: false,
+  }),
+});
+
+let registeredToken: string | null = null;
+
+/** Asks for permission (once) and registers this device for the signed-in user. */
+async function registerForPush(): Promise<void> {
+  // Simulators/emulators can't receive remote push.
+  if (!Device.isDevice) return;
+
+  if (Platform.OS === 'android') {
+    // Must exist before the permission prompt on Android 13+.
+    await Notifications.setNotificationChannelAsync('default', {
+      name: 'Updates',
+      importance: AndroidImportance.DEFAULT,
+    });
+  }
+
+  let { status, canAskAgain } = await Notifications.getPermissionsAsync();
+  if (status !== 'granted' && canAskAgain) {
+    ({ status } = await Notifications.requestPermissionsAsync());
+  }
+  if (status !== 'granted') return;
+
+  const projectId = (Constants.expoConfig?.extra as { eas?: { projectId?: string } } | undefined)
+    ?.eas?.projectId;
+  const { data: token } = await Notifications.getExpoPushTokenAsync({ projectId });
+
+  await api.put('/notifications/push-devices', {
+    token,
+    platform: Platform.OS === 'ios' ? 'IOS' : 'ANDROID',
+    appVersion: Constants.expoConfig?.version,
+  });
+  registeredToken = token;
+}
+
+/**
+ * Stops pushes to this device for the current user. Call while the access
+ * token is still valid, i.e. before /auth/logout. Best effort.
+ */
+export async function unregisterFromPush(): Promise<void> {
+  const token = registeredToken;
+  registeredToken = null;
+  if (!token) return;
+  await api.post('/notifications/push-devices/remove', { token }).catch(() => undefined);
+}
+
+/**
+ * Registers for push whenever `enabled` becomes true (signed in and
+ * onboarded), and opens a tapped notification's link.
+ */
+export function usePushNotifications(enabled: boolean) {
+  useEffect(() => {
+    if (!enabled) return;
+    registerForPush().catch((err: unknown) => {
+      // Expo Go and devices without Play Services can't get a token; the app
+      // works without push, so this is not surfaced to the user.
+      console.warn('Push registration failed', err);
+    });
+  }, [enabled]);
+
+  const lastResponse = Notifications.useLastNotificationResponse();
+  const handled = useRef<string | null>(null);
+  useEffect(() => {
+    if (!enabled || !lastResponse) return;
+    if (lastResponse.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
+    const id = lastResponse.notification.request.identifier;
+    if (handled.current === id) return;
+    handled.current = id;
+    // The hook replays the last tap after a relaunch until it's cleared.
+    void Notifications.clearLastNotificationResponseAsync();
+    const url = pushTargetUrl(lastResponse.notification.request.content.data?.href, WEB_BASE_URL);
+    if (url) void WebBrowser.openBrowserAsync(url);
+  }, [enabled, lastResponse]);
+}

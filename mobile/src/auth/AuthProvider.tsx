@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 
+import { unregisterFromPush } from '../features/notifications/push';
 import { api, getRefreshToken, setSessionExpiredHandler, setSessionTokens } from '../lib/api';
 import { ApiError } from '../lib/errors';
 import { clearTokens, loadTokens, saveTokens } from '../lib/token-store';
@@ -161,6 +162,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
+    // Needs the access token, so it goes before /auth/logout.
+    await unregisterFromPush();
     const refreshToken = getRefreshToken();
     // Revokes the whole refresh-token family server-side. Best effort: the
     // local session is cleared regardless so the user is never stuck.

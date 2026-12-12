@@ -3,9 +3,11 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
   Param,
   Patch,
   Post,
+  Put,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -16,13 +18,18 @@ import { RolesGuard } from '../auth/guards/roles.guard';
 import { AccessTokenClaims } from '../auth/jwt.util';
 import { JwtAuthGuard } from '../auth/strategies/jwt-auth.guard';
 import { CreateSystemUpdateDto } from './dto/create-system-update.dto';
+import { RegisterPushDeviceDto, UnregisterPushDeviceDto } from './dto/register-push-device.dto';
 import { UpdateSystemUpdateDto } from './dto/update-system-update.dto';
 import { NotificationsService } from './notifications.service';
+import { PushService } from './push.service';
 
 @Controller('notifications')
 @UseGuards(JwtAuthGuard)
 export class NotificationsController {
-  constructor(private readonly notifications: NotificationsService) {}
+  constructor(
+    private readonly notifications: NotificationsService,
+    private readonly push: PushService,
+  ) {}
 
   @Get()
   list(@CurrentUser() user: AccessTokenClaims, @Query('page') page?: string) {
@@ -42,6 +49,24 @@ export class NotificationsController {
   @Post('read-all')
   markAllRead(@CurrentUser() user: AccessTokenClaims) {
     return this.notifications.markAllRead(user.sub);
+  }
+
+  // Mobile app: register this device's Expo push token for the signed-in
+  // trainer. Idempotent; re-registering moves the token to the caller.
+  @Put('push-devices')
+  registerPushDevice(@CurrentUser() user: AccessTokenClaims, @Body() dto: RegisterPushDeviceDto) {
+    return this.push.registerDevice(user.sub, dto);
+  }
+
+  // Called on sign-out, before /auth/logout. POST, not DELETE, because the
+  // token travels in the body. Only removes the caller's own token.
+  @Post('push-devices/remove')
+  @HttpCode(200)
+  unregisterPushDevice(
+    @CurrentUser() user: AccessTokenClaims,
+    @Body() dto: UnregisterPushDeviceDto,
+  ) {
+    return this.push.unregisterDevice(user.sub, dto.token);
   }
 }
 

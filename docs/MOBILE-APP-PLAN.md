@@ -1,9 +1,10 @@
 # Dialect Library Trainer — Mobile App Plan
 
 Status: **v1 implemented** in `mobile/` (Expo SDK 58, React Native 0.88, Expo Router).
-EAS project `@golojan/dialect-library-trainer` exists and the first Android
-development build was queued on 2026-12-12. Not yet published to either store —
-see "Release" below.
+EAS project `@golojan/dialect-library-trainer` exists; the first Android
+development build succeeded on 2026-12-12. Push notifications were added the
+same day (the one `api` change the app needs). Not yet published to either
+store — see "Release" below.
 
 ## Goal
 
@@ -14,7 +15,8 @@ for everything else.
 
 ## Principles
 
-- **No new backend.** Every screen uses existing `api` routes under `/api/v1`.
+- **No new backend.** Every screen uses `api` routes under `/api/v1`; the only
+  routes added for the app are the push-device ones (see "Push notifications").
   The app is a client like `frontend/`, so it inherits the same rules: `api`
   owns identity, the app never touches Postgres, and audio goes straight to
   Spaces via a presigned PUT whose key the server generates.
@@ -39,6 +41,7 @@ for everything else.
 | Training           | Consent → session → assignment loop for both directions (English→dialect, dialect→English with source playback); typed response for word items; record with a timed auto-stop and live noise ring; playback; re-record; submit; skip | `POST /words/sessions`, `GET /words/sessions/:id/next`, `POST /words/sessions/:id/qrac`, `POST /words/recordings/upload-url`, `POST /words/recordings`, `POST /words/sessions/:id/end` |
 | Recordings         | Paginated list with status, score, payout and rejection reason; pull to refresh                                                                                                                                                      | `GET /words/mine`                                                                                                                                                                      |
 | Wallet (read-only) | Balance breakdown and recent activity; links to the web wallet and payout accounts                                                                                                                                                   | `GET /wallet/dashboard`                                                                                                                                                                |
+| Push               | Permission prompt after onboarding; device token registered per signed-in trainer, removed on sign-out; tapping opens the update's link                                                                                              | `PUT /notifications/push-devices`, `POST /notifications/push-devices/remove`                                                                                                           |
 | Profile            | Identity / dialect / KYC badges, referral code + share sheet, links to web account management, Learning Center and FAQ                                                                                                               | —                                                                                                                                                                                      |
 
 ### Design decisions worth knowing
@@ -62,11 +65,27 @@ for everything else.
 - **Local audio is scratch.** The take file is deleted after a successful
   submit. Object storage is the source of truth.
 
+### Push notifications
+
+- **What is pushed:** every `SystemUpdate` `api` publishes (blog posts,
+  courses, admin updates), to the same users and with the same opt-outs as
+  the in-app inbox (`NotificationsService.publishUpdate` → `PushService`).
+- **How:** `api` POSTs to Expo's push service in batches of 100. Expo relays
+  to FCM and APNs with credentials stored in EAS, so `api` holds no Firebase
+  or Apple key. Tokens Expo reports as `DeviceNotRegistered` are deleted.
+- **Best effort:** sending runs after the inbox rows are committed and is
+  not awaited, so a slow or failing Expo call never blocks publishing. A pod
+  restart mid-send drops the rest of that push (the inbox entry stays).
+- **Schema:** `PushDevice` (`push_devices`), migration
+  `20261212180000_push_devices` (additive: one enum, one table).
+- **Not yet:** pushes for per-trainer events (recording scored, payout
+  sent). Those are written by the Python workers and settlement job, so they
+  need a queue-driven sender rather than a call from `api`. Expo receipts
+  (delivery confirmation) are not polled.
+
 ## Not in v1 (candidates for v2, in rough priority order)
 
-1. Push notifications (scores and payouts) through `expo-notifications`. This
-   needs a new `api` endpoint to register Expo push tokens and a sender. It is
-   a backend change, so it goes in its own PR with a migration.
+1. Per-trainer pushes (score ready, payout sent) — see above.
 2. Spelling suggestions in the typed-response field (`GET /words/spelling-suggestions`).
 3. Dialect keyboard layouts (`dialectKeyboardLayout`).
 4. Domain-conversation and dialect-validation tasks.
@@ -89,20 +108,28 @@ eas-cli@latest build --profile development` (see `mobile/AGENTS.md` for why
    both variables are needed).
    The app uses native modules (audio, secure store), so Expo Go is fine for a
    quick look but a dev build is the real test.
-3. Store listings: bundle id / package `com.dialectlibrary.trainer`, a privacy
-   policy URL (`https://www.dialectlibrary.com/privacy`), and the microphone
-   purpose string already set in `app.json`.
-4. `eas build --profile production` and `eas submit` for each store.
+3. Push credentials in EAS (one-time, interactive `eas credentials`): upload
+   the Firebase service account as the Android FCM V1 key, and let EAS create
+   an APNs push key on the first iOS build.
+4. Store listings: Android `com.golojan.dialectlibrary.android`, iOS
+   `com.golojan.dialectlibrary`, a privacy policy URL
+   (`https://www.dialectlibrary.com/privacy`), and the microphone purpose
+   string already set in `app.json`. Google Play requires the very first
+   AAB to be uploaded by hand in Play Console; `eas submit` works after that.
+5. `eas build --profile production` and `eas submit --profile production` for
+   each store (credentials: see `mobile/AGENTS.md` "Production credentials").
 
-No `api` change is needed to ship: native requests carry no `Origin` header,
-so `CORS_ALLOWED_ORIGINS` doesn't apply.
+Native requests carry no `Origin` header, so `CORS_ALLOWED_ORIGINS` doesn't
+apply.
 
 ## Verification done
 
 - `npx tsc --noEmit` passes, including the generated typed routes.
 - `npx expo lint` reports 0 problems.
 - `npx expo-doctor` passes all 20 checks.
-- `npm test` passes 8 of 8 training-rule unit tests.
+- `npm test` passes 11 of 11 unit tests (training rules, push link target).
+- `api`: `jest src/notifications` passes 20 of 20 (push batching, cursor
+  paging, pruning, never-throws, publish fan-out).
 - `npx expo export --platform android` bundles successfully.
 
 Not yet verified on a physical device: recording, playback, and the

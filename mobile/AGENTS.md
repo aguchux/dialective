@@ -85,6 +85,38 @@ iOS device builds need the Apple Developer account and an interactive
 `eas build --platform ios` run once to set up certificates and register
 test devices (`eas device:create`).
 
+## App identity
+
+Android `com.golojan.dialectlibrary.android`, iOS `com.golojan.dialectlibrary`
+(matching the Firebase project `dialect-library`). These are permanent once
+a build is published; never change them.
+
+## Production credentials
+
+All of these are gitignored (see `.gitignore`) and so are also excluded from
+the EAS upload. Keep them in this folder locally or in a password manager;
+never commit them or paste their contents anywhere.
+
+| File                                    | What it is                                      | Where it is used                                                                                                            |
+| --------------------------------------- | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `google-services.json`                  | Firebase Android client config                  | EAS file env var `GOOGLE_SERVICES_JSON` (all environments); `app.config.ts` falls back to the local file for prebuilds      |
+| `GoogleService-Info.plist`              | Firebase iOS client config                      | Not used: iOS push goes through APNs via Expo, not the Firebase SDK                                                         |
+| `dialectlibrary-firebase-adminsdk.json` | Firebase service account (FCM sender)           | Upload once to EAS as the **FCM V1** key (`eas credentials` → Android → production → Push Notifications). Not used by `api` |
+| `google-service-account.json`           | Play Console service account (`play-publisher`) | `eas submit` Android (`submit.production.android.serviceAccountKeyPath`)                                                    |
+| `AuthKey_XNG6D2JGDQ.p8`                 | App Store Connect API key                       | `eas submit` iOS; also set `ASC_API_KEY_ISSUER_ID` in your shell (`eas.json` reads it as `$ASC_API_KEY_ISSUER_ID`)          |
+
+## Push notifications
+
+`src/features/notifications/push.ts` registers the device's Expo push token
+with `PUT /notifications/push-devices` once the trainer is signed in and
+onboarded, and removes it (`POST /notifications/push-devices/remove`) on
+sign-out, before `/auth/logout`. `api` sends through Expo's push service
+whenever it publishes a `SystemUpdate` (blog, course, admin update), to the
+same audience and opt-outs as the in-app inbox. Tapping a notification opens
+its `href` on the web (https or a site path only, see `push-target.ts`).
+Expo relays to FCM with the FCM V1 key and to APNs with the push key, both
+stored in EAS credentials, so neither the app nor `api` holds them.
+
 ---
 
 This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
