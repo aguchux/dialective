@@ -1,7 +1,9 @@
 # Dialect Library Trainer — Mobile App Plan
 
 Status: **v1 implemented** in `mobile/` (Expo SDK 58, React Native 0.88, Expo Router).
-Not yet built in EAS or published to either store — see "Release" below.
+EAS project `@golojan/dialect-library-trainer` exists and the first Android
+development build was queued on 2026-12-12. Not yet published to either store —
+see "Release" below.
 
 ## Goal
 
@@ -80,9 +82,11 @@ for everything else.
 
 ## Release
 
-1. `npx eas-cli@latest init` to create the EAS project, and commit the
-   `extra.eas.projectId` it adds to `app.json`.
-2. `npx eas-cli@latest build --profile development` for an internal dev build.
+1. ~~`eas init`~~ done: project `@golojan/dialect-library-trainer`, id in
+   `app.json`, profiles in `eas.json`.
+2. Dev build: `EAS_NO_VCS=1 EAS_PROJECT_ROOT=<absolute mobile path> npx
+eas-cli@latest build --profile development` (see `mobile/AGENTS.md` for why
+   both variables are needed).
    The app uses native modules (audio, secure store), so Expo Go is fine for a
    quick look but a dev build is the real test.
 3. Store listings: bundle id / package `com.dialectlibrary.trainer`, a privacy

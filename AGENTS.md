@@ -610,7 +610,7 @@ cd frontend && vercel deploy --prod
 # Mobile trainer app (Expo; standalone, not an npm workspace)
 cd mobile && npm install && npx expo start
 cd mobile && npm run typecheck && npm run lint && npm test
-cd mobile && npx eas-cli@latest build --profile development   # dev build (native modules)
+cd mobile && EAS_NO_VCS=1 EAS_PROJECT_ROOT="$(pwd -W)" npx eas-cli@latest build --profile development   # dev build; see mobile/AGENTS.md "EAS builds"
 
 # Build a NestJS service image
 docker build -t your-registry/api:latest services/api/

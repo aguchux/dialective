@@ -63,6 +63,28 @@ npx expo-doctor
 Point a dev build at a local api with `EXPO_PUBLIC_API_BASE_URL` in
 `.env.local` (gitignored). It defaults to `https://api.dialectlibrary.com`.
 
+## EAS builds
+
+The EAS project is `@golojan/dialect-library-trainer` (owner `golojan`,
+project id in `app.json`). Profiles live in `eas.json`: `development` (dev
+client, internal APK / device build), `development-simulator`, `preview`
+(internal APK) and `production`. Android signing keys are stored by EAS.
+
+Always build with `EAS_NO_VCS=1` and an **absolute** `EAS_PROJECT_ROOT`
+pointing at this folder. Without them EAS archives the whole monorepo from
+the git root, which uploads every service, and on Windows fails on the
+repo's `.agents/skills` symlinks (EPERM). In no-VCS mode it uploads only
+`mobile/`, minus what `.gitignore` excludes.
+
+```bash
+EAS_NO_VCS=1 EAS_PROJECT_ROOT="$(pwd -W 2>/dev/null || pwd)" \
+  npx eas-cli@latest build --profile development --platform android
+```
+
+iOS device builds need the Apple Developer account and an interactive
+`eas build --platform ios` run once to set up certificates and register
+test devices (`eas device:create`).
+
 ---
 
 This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.

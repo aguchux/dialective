@@ -2,6 +2,7 @@
   "expo": {
     "name": "Dialect Library",
     "slug": "dialect-library-trainer",
+    "owner": "golojan",
     "scheme": "dialectlibrary",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -20,7 +21,13 @@
         "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/android-icon-foreground.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -55,7 +62,15 @@
     },
     "extra": {
       "apiBaseUrl": "https://api.dialectlibrary.com",
-      "webBaseUrl": "https://www.dialectlibrary.com"
+      "webBaseUrl": "https://www.dialectlibrary.com",
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "0cb8401f-697e-4db3-a12b-5b1dff86c806"
+      }
     }
   }
 }
