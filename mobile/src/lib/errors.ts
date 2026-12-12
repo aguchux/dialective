@@ -61,3 +61,18 @@ export function isInsufficientBalance(err: unknown): boolean {
 export function isNoWordsAvailable(err: unknown): boolean {
   return err instanceof ApiError && err.status === 404 && err.message === 'NO_WORDS_AVAILABLE';
 }
+
+/** DomainConversationsService.nextPrompt: nothing in the pool for this dialect. */
+export function isNoDomainPrompts(err: unknown): boolean {
+  return err instanceof ApiError && err.message === 'NO_DOMAIN_PROMPTS_AVAILABLE';
+}
+
+/** The trainer has cycled the prompt pool the maximum number of times. */
+export function isPoolExhausted(err: unknown): boolean {
+  return err instanceof ApiError && err.data.poolExhausted === true;
+}
+
+/** WordValidationService.nextItem: no recordings waiting for validation. */
+export function isNoValidationItems(err: unknown): boolean {
+  return err instanceof ApiError && err.message === 'NO_VALIDATION_ITEMS_AVAILABLE';
+}

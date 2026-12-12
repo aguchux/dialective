@@ -13,11 +13,11 @@ import {
 } from '@/components/launcher';
 import { webUrl } from '@/lib/config';
 import { openWeb } from '@/lib/links';
-import { useUnreadCount } from '@/lib/queries';
+import { usePublicSettings, useUnreadCount } from '@/lib/queries';
 import { radius, space, useTheme } from '@/theme';
 
 /**
- * Home, Recordings, Earnings, Wallet and Profile, with no tab bar: one
+ * Home, Training, Recordings, Earnings, Wallet and Profile, with no tab bar: one
  * centre launcher floats over every screen (same design as CrowdCTV). A tap
  * opens a ring of everything the app does (spin it for more); a long press
  * offers the quick ways to start.
@@ -32,6 +32,7 @@ export default function TabsLayout() {
       tabBar={(props) => <AppLauncher {...props} />}
     >
       <Tabs.Screen name="index" />
+      <Tabs.Screen name="training" />
       <Tabs.Screen name="recordings" />
       <Tabs.Screen name="earnings" />
       <Tabs.Screen name="wallet" />
@@ -81,6 +82,11 @@ function QuickAction({
 function AppLauncher({ state, navigateToTab }: BottomTabBarProps) {
   const { user } = useAuth();
   const unread = useUnreadCount().data ?? 0;
+  const settings = usePublicSettings().data;
+  const conversationsOn = !!settings?.domainConversationTaskEnabled;
+  const validationOn =
+    !!settings?.dialectValidationTaskEnabled &&
+    Number(settings?.dialectValidationPayoutTokens ?? 0) > 0;
   const bottom = useLauncherBottom();
   const [open, setOpen] = useState(false);
   const [quick, setQuick] = useState(false);
@@ -90,7 +96,6 @@ function AppLauncher({ state, navigateToTab }: BottomTabBarProps) {
     const route = state.routes.find((r) => r.name === name);
     if (route && route.name !== current) navigateToTab(route.key);
   };
-  const scores = () => router.navigate({ pathname: '/recordings', params: { filter: 'scored' } });
   const train = () => router.push('/train');
   const invite = () => {
     if (!user) return;
@@ -111,8 +116,9 @@ function AppLauncher({ state, navigateToTab }: BottomTabBarProps) {
       key: 'train',
       icon: 'mic',
       label: 'Train',
-      run: train,
+      run: tab('training'),
       tone: 'primary',
+      active: current === 'training',
       disabled: user?.onAuditHold,
     },
     { key: 'home', icon: 'home', label: 'Home', run: tab('index'), active: current === 'index' },
@@ -123,7 +129,7 @@ function AppLauncher({ state, navigateToTab }: BottomTabBarProps) {
       run: tab('recordings'),
       active: current === 'recordings',
     },
-    { key: 'scores', icon: 'ribbon', label: 'Scores', run: scores },
+    { key: 'scores', icon: 'ribbon', label: 'Scores', run: () => router.push('/scores') },
     {
       key: 'earnings',
       icon: 'trending-up',
@@ -131,12 +137,19 @@ function AppLauncher({ state, navigateToTab }: BottomTabBarProps) {
       run: tab('earnings'),
       active: current === 'earnings',
     },
+    { key: 'tokens', icon: 'stats-chart', label: 'Tokens', run: () => router.push('/tokens') },
     {
       key: 'wallet',
       icon: 'wallet',
       label: 'Wallet',
       run: tab('wallet'),
       active: current === 'wallet',
+    },
+    {
+      key: 'payouts',
+      icon: 'card',
+      label: 'Payouts',
+      run: () => router.push('/payout-accounts'),
     },
     {
       key: 'alerts',
@@ -153,11 +166,24 @@ function AppLauncher({ state, navigateToTab }: BottomTabBarProps) {
       active: current === 'profile',
     },
     { key: 'edit', icon: 'create', label: 'Edit profile', run: () => router.push('/profile-edit') },
+    { key: 'dialect', icon: 'language', label: 'Dialect', run: () => router.push('/dialect') },
     {
       key: 'phone',
       icon: 'call',
       label: user?.phoneVerified ? 'Phone' : 'Verify phone',
       run: () => router.push('/phone'),
+    },
+    {
+      key: 'kyc',
+      icon: 'finger-print',
+      label: user?.kycStatus === 'APPROVED' ? 'ID verified' : 'Verify ID',
+      run: () => router.push('/verify-identity'),
+    },
+    {
+      key: 'prefs',
+      icon: 'options',
+      label: 'Settings',
+      run: () => router.push('/notification-settings'),
     },
     { key: 'invite', icon: 'gift', label: 'Invite', run: invite },
     {
@@ -182,17 +208,29 @@ function AppLauncher({ state, navigateToTab }: BottomTabBarProps) {
             <Text style={styles.quickTitle}>Quick start</Text>
             <QuickAction
               icon="mic"
-              title="Start training"
+              title="Words & sentences"
               text="Record words and sentences in your dialect"
               onPress={fromQuick(train)}
               disabled={user?.onAuditHold}
             />
-            <QuickAction
-              icon="play-circle"
-              title="Play my recordings"
-              text="Listen back and check your scores"
-              onPress={fromQuick(tab('recordings'))}
-            />
+            {conversationsOn ? (
+              <QuickAction
+                icon="chatbubbles"
+                title="Domain conversation"
+                text="Answer an everyday scenario out loud"
+                onPress={fromQuick(() => router.push('/conversation'))}
+                disabled={user?.onAuditHold}
+              />
+            ) : null}
+            {validationOn ? (
+              <QuickAction
+                icon="checkmark-done-circle"
+                title="Dialect validation"
+                text="Check other trainers and earn"
+                onPress={fromQuick(() => router.push('/validate'))}
+                disabled={user?.onAuditHold}
+              />
+            ) : null}
             <QuickAction
               icon="notifications"
               title="Notifications"
@@ -215,7 +253,7 @@ function AppLauncher({ state, navigateToTab }: BottomTabBarProps) {
         }}
         bottom={bottom}
         label="Dialect Library menu"
-        longPressLabel="Quick start: train, recordings or notifications"
+        longPressLabel="Quick start: pick a training task or open notifications"
       />
     </View>
   );

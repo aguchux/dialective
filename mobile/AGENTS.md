@@ -27,12 +27,23 @@ apply here too.
   `NO_WORDS_AVAILABLE` branches match
   `frontend/components/trainer/WordTrainingDialog.tsx`. Change both together.
   The pure rules live in `src/features/training/training-rules.ts`, with tests.
-- **Fund-moving flows stay on the web** in v1 (deposits, withdrawals, payout
-  accounts, P2P, KYC). They open through `openWeb()` in `src/lib/links.ts`.
-  Don't add a native one without a dedicated review of the OTP, KYC and ledger
-  flows.
-- **No markets or P2P.** The P2P market, trades and integrations are
-  web-only. Don't add a screen, ring action or link for them.
+  Domain Conversation (`conversation.tsx`) and Dialect Validation
+  (`validate.tsx`) mirror `DomainConversationDialog.tsx` and
+  `DialectValidationDialog.tsx` the same way.
+- **Money only moves on the web.** Deposits and withdrawals open through
+  `openWeb()` in `src/lib/links.ts`. Payout accounts and identity
+  verification are native (asked for by the product owner), because neither
+  moves money: adding or deleting a payout account needs the same 6-digit
+  code the web asks for, bound to exactly the fields being saved
+  (`src/features/payouts/payout-rules.ts`, with tests; the OTP DTO rejects
+  any other field). KYC starts a provider session and opens its URL in an
+  in-app browser; the result is polled from `GET /kyc/status`. Don't add a
+  native deposit or withdrawal without a dedicated review of the OTP, KYC and
+  ledger flows.
+- **No markets or P2P.** The P2P market and trades are web-only. Don't add a
+  screen, ring action or link for them. The one integration the app touches
+  is WhatsApp peer phone verification (requester side only), the same check
+  the web profile offers.
 - **Navigation is the centre launcher** (`src/components/launcher.tsx`, the
   same design as CrowdCTV's `RingLauncher`), not a tab bar. A new feature
   gets a ring item in `src/app/(tabs)/_layout.tsx`. Main screens start with
@@ -53,16 +64,26 @@ src/app/            Expo Router routes only
   _layout.tsx       providers + Stack.Protected guards (signed out / onboarding / app)
   (auth)/           login, register, verify-otp, forgot-password
   onboarding.tsx    country / dialect / subdialect
-  (tabs)/           Home (metrics), Recordings, Earnings, Wallet (read-only), Profile;
+  (tabs)/           Home (metrics), Training (task picker + recent), Recordings
+                    (words and conversations), Earnings, Wallet, Profile;
                     _layout.tsx swaps the tab bar for the centre launcher
-  train.tsx         full-screen training loop
+  train.tsx         full-screen word/sentence training loop
+  conversation.tsx  full-screen Domain Conversation loop
+  validate.tsx      full-screen Dialect Validation loop
+  scores.tsx, tokens.tsx, payout-accounts.tsx, payout-account-add.tsx,
+  verify-identity.tsx, dialect.tsx, notification-settings.tsx,
   notifications.tsx, profile-edit.tsx, phone.tsx, security.tsx, delete-account.tsx
 src/auth/           AuthProvider (session restore, login/OTP, sign out)
 src/lib/            api client, token store, errors, types, queries, format, links
-src/features/training/  recorder hook, upload, QRAC sheet, pure rules + tests
+src/features/training/  recorder hook, upload, QRAC sheet, shared task UI, pure rules + tests
+src/features/recordings/  shared recording list with playback (Recordings, Scores)
+src/features/wallet/    ledger list ("smart table"), ledger labels and filter chips + tests
+src/features/payouts/   payout-account rules + tests
+src/features/phone/     WhatsApp peer verification
 src/features/profile/   avatar pick + upload
 src/features/notifications/  push registration, link target
-src/components/     UI primitives, launcher, AppHeader/Avatar, SubHeader, BarChart, LedgerRow
+src/components/     UI primitives, launcher, AppHeader/Avatar, SubHeader, BarChart, LedgerRow,
+                    Metric cards, SearchBar/Chips/SectionTitle
 ```
 
 ## Checks before finishing

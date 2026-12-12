@@ -1,5 +1,5 @@
 import { Transform, Type } from 'class-transformer';
-import { IsIn, IsInt, IsOptional, Max, Min } from 'class-validator';
+import { IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 import { SubmissionStatus } from '@dialectiva/db';
 
 const SUBMISSION_STATUSES = Object.values(SubmissionStatus);
@@ -23,4 +23,11 @@ export class ListDomainConversationSubmissionsDto {
   @Transform(({ value }) => (typeof value === 'string' ? value.split(',') : value))
   @IsIn(SUBMISSION_STATUSES, { each: true })
   status?: SubmissionStatus[];
+
+  /** Case-insensitive search over the prompt text and its domain. */
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @MaxLength(100)
+  q?: string;
 }

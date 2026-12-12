@@ -306,9 +306,15 @@ export class DomainConversationsService {
   }
 
   async listMine(userId: string, query: ListDomainConversationSubmissionsDto) {
-    const where = { userId, ...(query.status ? { status: { in: query.status } } : {}) };
+    const q = query.q?.trim();
+    const contains = q ? { contains: q, mode: 'insensitive' as const } : undefined;
+    const where = {
+      userId,
+      ...(query.status ? { status: { in: query.status } } : {}),
+      ...(contains ? { prompt: { OR: [{ text: contains }, { domain: contains }] } } : {}),
+    };
     const skip = (query.page - 1) * query.pageSize;
-    const [items, total] = await Promise.all([
+    const [rows, total] = await Promise.all([
       this.prisma.domainConversationRecording.findMany({
         where,
         include: { prompt: { select: { domain: true, text: true } } },
@@ -318,6 +324,17 @@ export class DomainConversationsService {
       }),
       this.prisma.domainConversationRecording.count({ where }),
     ]);
+    // audioUrl (presigned GET, 15 min) lets the trainer play their own take
+    // back, the same as GET /words/mine.
+    const items = await Promise.all(
+      rows.map(async (row) => ({
+        ...row,
+        audioUrl:
+          row.audioBucket && row.audioKey
+            ? (await this.storage.createPresignedDownloadUrl(row.audioBucket, row.audioKey)).url
+            : null,
+      })),
+    );
     return {
       items,
       total,

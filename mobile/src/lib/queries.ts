@@ -2,7 +2,14 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 
 import { api } from './api';
 import type {
+  DomainConversationPage,
   EarningsChart,
+  Integration,
+  KycStatusResult,
+  PayoutAccount,
+  PublicSettings,
+  TrainerSubmissionSummary,
+  WhatsappRequest,
   EarningsRange,
   LedgerPage,
   NotificationsPage,
@@ -18,6 +25,12 @@ export const queryKeys = {
   earningsChart: (range: EarningsRange) => ['wallet', 'earnings-chart', range] as const,
   earnings: ['wallet', 'earnings'] as const,
   activity: ['wallet', 'activity'] as const,
+  conversations: ['domain-conversations', 'mine'] as const,
+  settings: ['settings', 'public'] as const,
+  kyc: ['kyc', 'status'] as const,
+  payoutAccounts: ['payout-accounts'] as const,
+  whatsapp: ['whatsapp-validator', 'mine'] as const,
+  integrations: ['integrations'] as const,
   recordings: (q: string, status: string) => ['words', 'mine', q, status] as const,
   recordingsAll: ['words', 'mine'] as const,
   inReview: ['words', 'mine', 'in-review'] as const,
@@ -49,24 +62,30 @@ export function useEarningsChart(range: EarningsRange) {
 
 const LEDGER_PAGE_SIZE = 20;
 
-function useLedger(path: string, key: readonly string[]) {
+function useLedger(path: string, key: readonly string[], q: string, types: readonly string[]) {
+  const type = types.join(',');
   return useInfiniteQuery({
-    queryKey: key,
+    queryKey: [...key, q, type],
     initialPageParam: 1,
     queryFn: ({ pageParam }) =>
-      api.get<LedgerPage>(path, { page: pageParam, pageSize: LEDGER_PAGE_SIZE }),
+      api.get<LedgerPage>(path, {
+        page: pageParam,
+        pageSize: LEDGER_PAGE_SIZE,
+        q: q || undefined,
+        type: type || undefined,
+      }),
     getNextPageParam: (last) => (last.page < last.totalPages ? last.page + 1 : undefined),
   });
 }
 
-/** Earning ledger entries (training, referral and other credits). */
-export function useEarnings() {
-  return useLedger('/wallet/earnings', queryKeys.earnings);
+/** Earning ledger entries (training, referral and course credits), searchable. */
+export function useEarnings(q = '', types: readonly string[] = []) {
+  return useLedger('/wallet/earnings', queryKeys.earnings, q, types);
 }
 
-/** Every ledger entry on the wallet. */
-export function useWalletActivity() {
-  return useLedger('/wallet/activity', queryKeys.activity);
+/** Every ledger entry on the wallet, searchable by reference or type name. */
+export function useWalletActivity(q = '', types: readonly string[] = []) {
+  return useLedger('/wallet/activity', queryKeys.activity, q, types);
 }
 
 /** Status groups the Recordings screen filters by. */
@@ -81,9 +100,10 @@ export type RecordingFilter = keyof typeof RECORDING_FILTERS;
 
 const RECORDINGS_PAGE_SIZE = 20;
 
-export function useMyRecordings(q = '', filter: RecordingFilter = 'all') {
+export function useMyRecordings(q = '', filter: RecordingFilter = 'all', enabled = true) {
   const status = RECORDING_FILTERS[filter].statuses.join(',');
   return useInfiniteQuery({
+    enabled,
     queryKey: queryKeys.recordings(q, status),
     initialPageParam: 1,
     queryFn: ({ pageParam }) =>
@@ -97,18 +117,24 @@ export function useMyRecordings(q = '', filter: RecordingFilter = 'all') {
   });
 }
 
-/** Recordings still waiting for ASR or scoring. */
-export function useInReviewCount() {
+/** How many word recordings sit in one status group (one row fetched, total read). */
+export function useRecordingCount(filter: RecordingFilter) {
+  const status = RECORDING_FILTERS[filter].statuses.join(',');
   return useQuery({
-    queryKey: queryKeys.inReview,
+    queryKey: [...queryKeys.recordingsAll, 'count', status],
     queryFn: () =>
       api.get<SubmissionsPage>('/words/mine', {
         page: 1,
         pageSize: 1,
-        status: 'PENDING,TRANSCRIBED',
+        status: status || undefined,
       }),
     select: (page) => page.total,
   });
+}
+
+/** Recordings still waiting for ASR or scoring. */
+export function useInReviewCount() {
+  return useRecordingCount('review');
 }
 
 export function useNotifications() {
@@ -143,5 +169,92 @@ export function useMarkAllNotificationsRead() {
   return useMutation({
     mutationFn: () => api.post<{ updated: number }>('/notifications/read-all'),
     onSuccess: () => void qc.invalidateQueries({ queryKey: queryKeys.notifications }),
+  });
+}
+
+/**
+ * The trainer's Domain Conversation takes, shaped like word recordings so
+ * one list component plays and renders both.
+ */
+export function useMyConversations(q = '', filter: RecordingFilter = 'all', enabled = true) {
+  const status = RECORDING_FILTERS[filter].statuses.filter((s) => s !== 'TRANSCRIBED').join(',');
+  return useInfiniteQuery({
+    enabled,
+    queryKey: [...queryKeys.conversations, q, status],
+    initialPageParam: 1,
+    queryFn: async ({ pageParam }): Promise<SubmissionsPage> => {
+      const page = await api.get<DomainConversationPage>('/domain-conversations/mine', {
+        page: pageParam,
+        pageSize: RECORDINGS_PAGE_SIZE,
+        status: status || undefined,
+        q: q || undefined,
+      });
+      return {
+        ...page,
+        items: page.items.map((item): TrainerSubmissionSummary => ({
+          id: item.id,
+          promptText: item.prompt?.text ?? 'Conversation',
+          dialectTag: '',
+          status: item.status,
+          tokensSpent: item.tokensSpent,
+          score: null,
+          compositeScore: item.compositeScore,
+          payoutTokenAmount: item.payoutTokenAmount,
+          audioUrl: item.audioUrl,
+          rejectionReason: item.rejectionReason,
+          createdAt: item.createdAt,
+          scoredAt: item.scoredAt,
+          settledAt: item.settledAt,
+        })),
+      };
+    },
+    getNextPageParam: (last) => (last.page < last.totalPages ? last.page + 1 : undefined),
+  });
+}
+
+/** Admin feature flags the trainer app reads (no auth needed). */
+export function usePublicSettings() {
+  return useQuery({
+    queryKey: queryKeys.settings,
+    queryFn: () => api.get<PublicSettings>('/settings/public', undefined, false),
+    staleTime: 5 * 60_000,
+  });
+}
+
+export function useKycStatus(pollWhileOpen = false) {
+  return useQuery({
+    queryKey: queryKeys.kyc,
+    queryFn: () => api.get<KycStatusResult>('/kyc/status'),
+    // The result only reaches the client by polling (no push for KYC).
+    refetchInterval: (query) =>
+      pollWhileOpen && ['IN_PROGRESS', 'IN_REVIEW'].includes(query.state.data?.kycStatus ?? '')
+        ? 10_000
+        : false,
+  });
+}
+
+export function usePayoutAccounts() {
+  return useQuery({
+    queryKey: queryKeys.payoutAccounts,
+    queryFn: () => api.get<PayoutAccount[]>('/payout-accounts'),
+  });
+}
+
+/** The trainer's latest WhatsApp peer-verification request, polled while it can still change. */
+export function useWhatsappRequest(enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.whatsapp,
+    queryFn: () => api.get<WhatsappRequest | null>('/whatsapp-validator/requests/mine'),
+    enabled,
+    refetchInterval: (query) =>
+      ['PENDING', 'CLAIMED'].includes(query.state.data?.status ?? '') ? 5_000 : false,
+  });
+}
+
+export function useIntegrations() {
+  return useQuery({
+    queryKey: queryKeys.integrations,
+    queryFn: () => api.get<Integration[]>('/integrations'),
+    staleTime: 5 * 60_000,
   });
 }

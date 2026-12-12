@@ -333,4 +333,35 @@ describe('DomainConversationsService', () => {
       ).rejects.toThrow('does not belong to this assignment');
     });
   });
+
+  describe('listMine', () => {
+    it('searches prompt text and domain case-insensitively', async () => {
+      await service.listMine('trainer-1', { page: 1, pageSize: 20, q: '  market ' } as any);
+      const { where } = prisma.domainConversationRecording.findMany.mock.calls[0][0];
+      expect(where).toEqual({
+        userId: 'trainer-1',
+        prompt: {
+          OR: [
+            { text: { contains: 'market', mode: 'insensitive' } },
+            { domain: { contains: 'market', mode: 'insensitive' } },
+          ],
+        },
+      });
+    });
+
+    it('adds a playback URL only to rows that still have audio', async () => {
+      storage.createPresignedDownloadUrl = jest
+        .fn()
+        .mockResolvedValue({ url: 'https://play', expiresInSeconds: 900 });
+      prisma.domainConversationRecording.findMany.mockResolvedValue([
+        { id: 'a', audioBucket: 'b', audioKey: 'k' },
+        { id: 'b', audioBucket: null, audioKey: null },
+      ]);
+      prisma.domainConversationRecording.count.mockResolvedValue(2);
+      const result = await service.listMine('trainer-1', { page: 1, pageSize: 20 } as any);
+      expect(storage.createPresignedDownloadUrl).toHaveBeenCalledWith('b', 'k');
+      expect(result.items.map((i: any) => i.audioUrl)).toEqual(['https://play', null]);
+      expect(result.total).toBe(2);
+    });
+  });
 });

@@ -1,6 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { formatDate, formatDl, humanizeEnum } from '../lib/format';
+import { ledgerLabel } from '../features/wallet/ledger-labels';
+import { formatDate, formatDl } from '../lib/format';
 import type { LedgerItem } from '../lib/types';
 import { radius, space, useTheme } from '../theme';
 
@@ -11,8 +12,11 @@ export function LedgerRow({ item }: { item: LedgerItem }) {
   return (
     <View style={[styles.row, { borderColor: t.line, backgroundColor: t.surface }]}>
       <View style={{ flex: 1 }}>
-        <Text style={[styles.type, { color: t.ink }]}>{humanizeEnum(item.type)}</Text>
-        <Text style={{ color: t.muted, fontSize: 13 }}>{formatDate(item.createdAt)}</Text>
+        <Text style={[styles.type, { color: t.ink }]}>{ledgerLabel(item.type)}</Text>
+        <Text style={{ color: t.muted, fontSize: 13 }} numberOfLines={1}>
+          {formatDate(item.createdAt)}
+          {item.reference ? ` · ${item.reference}` : ''}
+        </Text>
       </View>
       <Text style={[styles.amount, { color: amount >= 0 ? t.success : t.danger }]}>
         {amount >= 0 ? '+' : ''}

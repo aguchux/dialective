@@ -1,153 +1,203 @@
-import { useFocusEffect } from 'expo-router';
-import { useCallback } from 'react';
-import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { router, useFocusEffect, type Href } from 'expo-router';
+import { useCallback, type ComponentProps } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { useAuth } from '@/auth/AuthProvider';
 import { AppHeader } from '@/components/AppHeader';
 import { LedgerRow } from '@/components/LedgerRow';
+import { SectionTitle } from '@/components/ListControls';
+import { Line } from '@/components/Metric';
 import { useLauncherClearance } from '@/components/launcher';
-import { Body, Button, Card, ErrorBanner } from '@/components/ui';
+import { Badge, Body, Button, Card, ErrorBanner, Screen } from '@/components/ui';
 import { errorMessage } from '@/lib/errors';
-import { formatDl, formatMoney } from '@/lib/format';
+import { formatDl, formatMoney, humanizeEnum } from '@/lib/format';
 import { openWeb } from '@/lib/links';
-import { useDashboard, useWalletActivity } from '@/lib/queries';
-import { space, useTheme } from '@/theme';
+import { useDashboard, usePayoutAccounts } from '@/lib/queries';
+import { radius, space, useTheme } from '@/theme';
+
+type IconName = ComponentProps<typeof Ionicons>['name'];
 
 /**
- * Read-only wallet. Every fund-moving action (deposits, withdrawals, payout
- * accounts) stays on the web app, which carries the OTP, KYC gate and
- * provider redirects those flows require. Markets and P2P are not in the
- * mobile app at all.
+ * Balances, payout accounts and identity verification. Moving money in or
+ * out (deposits, withdrawals) still opens the web app, which carries the
+ * provider redirects and the withdrawal KYC gate. Markets and P2P are not
+ * in the mobile app at all.
  */
 export default function WalletScreen() {
   const t = useTheme();
   const clearance = useLauncherClearance();
+  const { user, refreshUser } = useAuth();
   const dashboard = useDashboard();
-  const activity = useWalletActivity();
+  const payouts = usePayoutAccounts();
 
-  useFocusEffect(
-    useCallback(() => {
-      void dashboard.refetch();
-      void activity.refetch();
-      // eslint-disable-next-line react-hooks/exhaustive-deps -- refetch fns are stable
-    }, []),
-  );
+  const refetchAll = useCallback(() => {
+    void dashboard.refetch();
+    void payouts.refetch();
+    void refreshUser();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- refetch fns are stable
+  }, []);
+  useFocusEffect(refetchAll);
 
   const d = dashboard.data;
-  const items = activity.data?.pages.flatMap((p) => p.items) ?? [];
-  const error = dashboard.error ?? activity.error;
   const minTasks = d?.minCompletedTasksForWithdrawal ?? 0;
+  const accounts = payouts.data ?? [];
+  const kyc = user?.kycStatus ?? 'NOT_STARTED';
 
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: t.bg }}>
-      <FlatList
-        data={items}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={[styles.list, { paddingBottom: clearance }]}
-        refreshControl={
-          <RefreshControl
-            refreshing={
-              dashboard.isRefetching || (activity.isRefetching && !activity.isFetchingNextPage)
-            }
-            onRefresh={() => {
-              void dashboard.refetch();
-              void activity.refetch();
-            }}
-            tintColor={t.accent}
-            colors={[t.accent]}
-          />
-        }
-        onEndReachedThreshold={0.4}
-        onEndReached={() => {
-          if (activity.hasNextPage && !activity.isFetchingNextPage) void activity.fetchNextPage();
-        }}
-        ListHeaderComponent={
-          <View style={{ gap: space.lg, marginBottom: space.sm }}>
-            <AppHeader title="Wallet" />
-            {error ? <ErrorBanner message={errorMessage(error)} /> : null}
+    <Screen
+      refreshing={dashboard.isRefetching}
+      onRefresh={refetchAll}
+      contentStyle={{ paddingBottom: clearance }}
+    >
+      <AppHeader title="Wallet" />
+      {dashboard.error ? <ErrorBanner message={errorMessage(dashboard.error)} /> : null}
 
-            <Card>
-              <Body muted>Available balance</Body>
-              <Text style={[styles.balance, { color: t.ink }]}>
-                {d ? formatDl(d.balance) : '—'}
-              </Text>
-              {d?.localCurrency && d.balanceInLocalCurrency ? (
-                <Body muted>≈ {formatMoney(d.balanceInLocalCurrency, d.localCurrency.code)}</Body>
-              ) : null}
-              {d && Number(d.lockedBalance) > 0 ? (
-                <Body muted>{formatDl(d.lockedBalance)} held for tasks in progress</Body>
-              ) : null}
-            </Card>
+      <Card style={{ backgroundColor: t.accent, borderColor: t.accent }}>
+        <Text style={[styles.cardLabel, { color: t.onAccent }]}>Available balance</Text>
+        <Text style={[styles.balance, { color: t.onAccent }]}>{d ? formatDl(d.balance) : '—'}</Text>
+        {d?.localCurrency && d.balanceInLocalCurrency ? (
+          <Text style={[styles.cardSub, { color: t.onAccent }]}>
+            ≈ {formatMoney(d.balanceInLocalCurrency, d.localCurrency.code)}
+          </Text>
+        ) : null}
+        {d && Number(d.lockedBalance) > 0 ? (
+          <Text style={[styles.cardSub, { color: t.onAccent }]}>
+            {formatDl(d.lockedBalance)} held for tasks in review
+          </Text>
+        ) : null}
+      </Card>
 
-            {d ? (
-              <Card>
-                <Line label="Withdrawable now" value={formatDl(d.withdrawableBalanceTokens)} />
-                <Line label="Training earnings" value={formatDl(d.trainingEarningsTokens)} />
-                <Line label="Referral earnings" value={formatDl(d.referralEarningsTokens)} />
-                <Line label="Total since joining" value={formatDl(d.totalTokensSinceJoin)} />
-                <Line label="Paid out" value={formatDl(d.paidOutTokens)} />
-                {Number(d.pendingPayoutTokens) > 0 ? (
-                  <Line label="Payout pending" value={formatDl(d.pendingPayoutTokens)} />
-                ) : null}
-                <Line label="Minimum withdrawal" value={formatDl(d.minWithdrawalTokens)} />
-                {minTasks > 0 ? (
-                  <Line
-                    label="Completed tasks"
-                    value={`${d.completedTasksForWithdrawal} / ${minTasks}`}
-                  />
-                ) : null}
-              </Card>
-            ) : null}
+      <View style={{ gap: space.sm }}>
+        <Action
+          icon="stats-chart"
+          title="Tokens & transactions"
+          text="Token metrics and every transaction"
+          href="/tokens"
+        />
+        <Action
+          icon="card"
+          title="Payout accounts"
+          text={
+            accounts.length
+              ? `${accounts.length} saved · default ${describeDefault(accounts)}`
+              : 'Add a bank, mobile money or USDT wallet'
+          }
+          href="/payout-accounts"
+        />
+        <Action
+          icon="finger-print"
+          title="Identity verification"
+          text={kyc === 'APPROVED' ? 'You are verified' : 'Needed for larger withdrawals'}
+          href="/verify-identity"
+          badge={humanizeEnum(kyc)}
+          tone={kyc === 'APPROVED' ? 'good' : kyc === 'DECLINED' ? 'bad' : 'warn'}
+        />
+      </View>
 
-            <Card>
-              <Text style={[styles.h2, { color: t.ink }]}>Fund or cash out</Text>
-              <Body muted>
-                Top-ups, withdrawals and payout accounts open securely on the Dialect Library
-                website.
-              </Body>
-              <Button
-                label="Open wallet on the web"
-                onPress={() => void openWeb('/dashboard?view=tokens')}
-              />
-              <Button
-                label="Payout accounts"
-                variant="secondary"
-                onPress={() => void openWeb('/dashboard/payout-accounts')}
-              />
-            </Card>
+      {d ? (
+        <Card>
+          <Line label="Withdrawable now" value={formatDl(d.withdrawableBalanceTokens)} />
+          <Line label="Minimum withdrawal" value={formatDl(d.minWithdrawalTokens)} />
+          {minTasks > 0 ? (
+            <Line
+              label="Completed tasks"
+              value={`${d.completedTasksForWithdrawal} / ${minTasks}`}
+            />
+          ) : null}
+          <Line label="Paid out" value={formatDl(d.paidOutTokens)} />
+          {Number(d.pendingPayoutTokens) > 0 ? (
+            <Line label="Payout pending" value={formatDl(d.pendingPayoutTokens)} />
+          ) : null}
+        </Card>
+      ) : null}
 
-            <Text style={[styles.h2, { color: t.ink }]}>Activity</Text>
-          </View>
-        }
-        ListEmptyComponent={
-          activity.isLoading ? (
-            <ActivityIndicator color={t.accent} />
-          ) : (
-            <Body muted>No activity yet.</Body>
-          )
-        }
-        ListFooterComponent={
-          activity.isFetchingNextPage ? <ActivityIndicator color={t.accent} /> : undefined
-        }
-        renderItem={({ item }) => <LedgerRow item={item} />}
-      />
-    </SafeAreaView>
+      <Card>
+        <Text style={[styles.h2, { color: t.ink }]}>Fund or cash out</Text>
+        <Body muted>
+          Top-ups and withdrawals open securely on the Dialect Library website, using the payout
+          accounts you save here.
+        </Body>
+        <Button
+          label="Fund or withdraw on the web"
+          onPress={() => void openWeb('/dashboard?view=tokens')}
+        />
+      </Card>
+
+      <SectionTitle title="Recent activity" onSeeAll={() => router.push('/tokens')} />
+      {d?.recentActivity.length ? (
+        d.recentActivity.slice(0, 5).map((item) => <LedgerRow key={item.id} item={item} />)
+      ) : (
+        <Body muted>{dashboard.isLoading ? 'Loading…' : 'No activity yet.'}</Body>
+      )}
+    </Screen>
   );
 }
 
-function Line({ label, value }: { label: string; value: string }) {
+function describeDefault(accounts: { isDefault: boolean; type: string }[]) {
+  const def = accounts.find((a) => a.isDefault) ?? accounts[0];
+  return humanizeEnum(def.type).toLowerCase();
+}
+
+function Action({
+  icon,
+  title,
+  text,
+  href,
+  badge,
+  tone,
+}: {
+  icon: IconName;
+  title: string;
+  text: string;
+  href: Href;
+  badge?: string;
+  tone?: 'good' | 'warn' | 'bad';
+}) {
   const t = useTheme();
   return (
-    <View style={styles.line}>
-      <Text style={{ color: t.muted, fontSize: 15 }}>{label}</Text>
-      <Text style={{ color: t.ink, fontSize: 15, fontWeight: '800' }}>{value}</Text>
-    </View>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${title}. ${text}`}
+      onPress={() => router.push(href)}
+      style={({ pressed }) => [
+        styles.action,
+        { backgroundColor: t.surface, borderColor: t.line, opacity: pressed ? 0.85 : 1 },
+      ]}
+    >
+      <View style={[styles.actionIcon, { backgroundColor: t.accentSoft }]}>
+        <Ionicons name={icon} size={20} color={t.accent} />
+      </View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={{ color: t.ink, fontSize: 16, fontWeight: '800' }}>{title}</Text>
+        <Text style={{ color: t.muted, fontSize: 13 }} numberOfLines={1}>
+          {text}
+        </Text>
+      </View>
+      {badge ? <Badge label={badge} tone={tone} /> : null}
+      <Ionicons name="chevron-forward" size={18} color={t.muted} />
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  list: { padding: space.lg, gap: space.sm },
   h2: { fontSize: 18, fontWeight: '900' },
+  cardLabel: { fontSize: 14, fontWeight: '700', opacity: 0.85 },
   balance: { fontSize: 32, fontWeight: '900' },
-  line: { flexDirection: 'row', justifyContent: 'space-between', gap: space.md },
+  cardSub: { fontSize: 14, fontWeight: '600', opacity: 0.9 },
+  action: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    padding: space.md,
+  },
+  actionIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

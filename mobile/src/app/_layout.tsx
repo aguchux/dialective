@@ -92,7 +92,22 @@ function RootNavigator() {
           name="train"
           options={{ presentation: 'fullScreenModal', gestureEnabled: false }}
         />
+        <Stack.Screen
+          name="conversation"
+          options={{ presentation: 'fullScreenModal', gestureEnabled: false }}
+        />
+        <Stack.Screen
+          name="validate"
+          options={{ presentation: 'fullScreenModal', gestureEnabled: false }}
+        />
         <Stack.Screen name="notifications" />
+        <Stack.Screen name="notification-settings" />
+        <Stack.Screen name="dialect" />
+        <Stack.Screen name="scores" />
+        <Stack.Screen name="tokens" />
+        <Stack.Screen name="payout-accounts" />
+        <Stack.Screen name="payout-account-add" />
+        <Stack.Screen name="verify-identity" />
         <Stack.Screen name="profile-edit" />
         <Stack.Screen name="phone" />
         <Stack.Screen name="security" />

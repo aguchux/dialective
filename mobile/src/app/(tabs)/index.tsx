@@ -1,29 +1,18 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, type ComponentProps } from 'react';
+import { useCallback } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '@/auth/AuthProvider';
 import { AppHeader } from '@/components/AppHeader';
 import { BarChart } from '@/components/BarChart';
+import { Line, Metric, MetricGrid, num, pct } from '@/components/Metric';
 import { Body, Button, Card, ErrorBanner, Screen } from '@/components/ui';
 import { useLauncherClearance } from '@/components/launcher';
 import { errorMessage } from '@/lib/errors';
 import { formatDl, formatMoney } from '@/lib/format';
 import { useDashboard, useEarningsChart, useInReviewCount, useReport } from '@/lib/queries';
-import { radius, space, useTheme } from '@/theme';
-
-type IconName = ComponentProps<typeof Ionicons>['name'];
-
-function num(value: number | string | null | undefined): number {
-  const n = Number(value ?? 0);
-  return Number.isFinite(n) ? n : 0;
-}
-
-function pct(value: number | string | null | undefined): string {
-  if (value === null || value === undefined || value === '') return '—';
-  return `${num(value).toFixed(1)}%`;
-}
+import { useTheme } from '@/theme';
 
 export default function HomeScreen() {
   const t = useTheme();
@@ -86,7 +75,7 @@ export default function HomeScreen() {
         <Button
           label="Start training"
           variant="secondary"
-          onPress={() => router.push('/train')}
+          onPress={() => router.navigate('/training')}
           disabled={user?.onAuditHold}
           icon={<Ionicons name="mic" size={18} color={t.ink} />}
         />
@@ -97,7 +86,7 @@ export default function HomeScreen() {
         ) : null}
       </Card>
 
-      <View style={styles.grid}>
+      <MetricGrid>
         <Metric
           icon="checkmark-done"
           label="Tasks"
@@ -110,7 +99,7 @@ export default function HomeScreen() {
           label="Tokens"
           value={d ? formatDl(d.balance, 0) : '—'}
           sub={d && num(d.lockedBalance) > 0 ? `${formatDl(d.lockedBalance, 0)} held` : 'available'}
-          onPress={() => router.navigate('/wallet')}
+          onPress={() => router.push('/tokens')}
         />
         <Metric
           icon="trending-up"
@@ -124,14 +113,14 @@ export default function HomeScreen() {
           label="Training"
           value={r ? String(r.recordings) : '—'}
           sub={report.data ? `${weekRecordings} in the last 7 days` : 'recordings'}
-          onPress={() => router.navigate('/recordings')}
+          onPress={() => router.navigate('/training')}
         />
         <Metric
           icon="ribbon"
           label="Scores"
           value={r ? pct(r.avgCompositeScore ?? r.avgScore) : '—'}
           sub={r ? `average of ${r.scoredRecordings} scored` : 'average'}
-          onPress={() => router.navigate({ pathname: '/recordings', params: { filter: 'scored' } })}
+          onPress={() => router.push('/scores')}
         />
         <Metric
           icon="wallet"
@@ -140,7 +129,7 @@ export default function HomeScreen() {
           sub={d ? `withdrawable · ${formatDl(d.paidOutTokens, 0)} paid out` : 'withdrawable'}
           onPress={() => router.navigate('/wallet')}
         />
-      </View>
+      </MetricGrid>
 
       <Card>
         <View style={styles.rowBetween}>
@@ -178,80 +167,10 @@ export default function HomeScreen() {
   );
 }
 
-function Metric({
-  icon,
-  label,
-  value,
-  sub,
-  onPress,
-}: {
-  icon: IconName;
-  label: string;
-  value: string;
-  sub: string;
-  onPress: () => void;
-}) {
-  const t = useTheme();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${label}: ${value}, ${sub}`}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.metric,
-        { backgroundColor: t.surface, borderColor: t.line, opacity: pressed ? 0.85 : 1 },
-      ]}
-    >
-      <View style={styles.metricTop}>
-        <View style={[styles.metricIcon, { backgroundColor: t.accentSoft }]}>
-          <Ionicons name={icon} size={16} color={t.accent} />
-        </View>
-        <Text style={[styles.metricLabel, { color: t.muted }]}>{label}</Text>
-      </View>
-      <Text style={[styles.metricValue, { color: t.ink }]} numberOfLines={1} adjustsFontSizeToFit>
-        {value}
-      </Text>
-      <Text style={[styles.metricSub, { color: t.muted }]} numberOfLines={2}>
-        {sub}
-      </Text>
-    </Pressable>
-  );
-}
-
-function Line({ label, value }: { label: string; value: string }) {
-  const t = useTheme();
-  return (
-    <View style={styles.rowBetween}>
-      <Text style={{ color: t.muted, fontSize: 15 }}>{label}</Text>
-      <Text style={{ color: t.ink, fontSize: 15, fontWeight: '800' }}>{value}</Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   h2: { fontSize: 18, fontWeight: '900' },
   cardLabel: { fontSize: 14, fontWeight: '700', opacity: 0.85 },
   balance: { fontSize: 34, fontWeight: '900' },
   cardSub: { fontSize: 14, fontWeight: '600', opacity: 0.9 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  metric: {
-    width: '48.5%',
-    flexGrow: 1,
-    borderWidth: 1,
-    borderRadius: radius.lg,
-    padding: space.md,
-    gap: 4,
-  },
-  metricTop: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  metricIcon: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  metricLabel: { fontSize: 13, fontWeight: '800' },
-  metricValue: { fontSize: 22, fontWeight: '900' },
-  metricSub: { fontSize: 12, fontWeight: '600' },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
 });

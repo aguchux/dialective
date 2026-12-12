@@ -1,24 +1,19 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import {
-  ActivityIndicator,
-  FlatList,
-  Pressable,
-  RefreshControl,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppHeader } from '@/components/AppHeader';
 import { BarChart } from '@/components/BarChart';
 import { useLauncherClearance } from '@/components/launcher';
-import { LedgerRow } from '@/components/LedgerRow';
-import { Body, Card, ErrorBanner } from '@/components/ui';
+import { Metric, MetricGrid, num } from '@/components/Metric';
+import { Card, ErrorBanner } from '@/components/ui';
+import { EARNING_FILTERS } from '@/features/wallet/ledger-labels';
+import { LedgerList } from '@/features/wallet/LedgerList';
 import { errorMessage } from '@/lib/errors';
-import { formatDl } from '@/lib/format';
-import { useDashboard, useEarnings, useEarningsChart } from '@/lib/queries';
+import { formatDl, formatMoney } from '@/lib/format';
+import { useDebounced } from '@/lib/hooks';
+import { useDashboard, useEarnings, useEarningsChart, useReport } from '@/lib/queries';
 import type { EarningsRange } from '@/lib/types';
 import { radius, space, useTheme } from '@/theme';
 
@@ -33,80 +28,116 @@ export default function EarningsScreen() {
   const t = useTheme();
   const clearance = useLauncherClearance();
   const [range, setRange] = useState<EarningsRange>('month');
+  const [search, setSearch] = useState('');
+  const [filterIndex, setFilterIndex] = useState(0);
+  const q = useDebounced(search.trim(), 350);
   const dashboard = useDashboard();
+  const report = useReport();
   const chart = useEarningsChart(range);
-  const history = useEarnings();
+  const history = useEarnings(q, EARNING_FILTERS[filterIndex].types);
+
+  const refetchHeader = useCallback(() => {
+    void dashboard.refetch();
+    void report.refetch();
+    void chart.refetch();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- refetch fns are stable
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
-      void dashboard.refetch();
-      void chart.refetch();
+      refetchHeader();
       void history.refetch();
       // eslint-disable-next-line react-hooks/exhaustive-deps -- refetch fns are stable
     }, []),
   );
 
   const d = dashboard.data;
+  const r = report.data?.totals;
   const buckets = (chart.data?.buckets ?? []).map((b) => ({
     label: b.label,
-    amount: Number(b.amount) || 0,
+    amount: num(b.amount),
   }));
   const rangeTotal = buckets.reduce((sum, b) => sum + b.amount, 0);
-  const items = history.data?.pages.flatMap((p) => p.items) ?? [];
-  const error = dashboard.error ?? chart.error ?? history.error;
+  const thisMonth = d?.monthlyEarnings?.at(-1)?.amount;
+  const perRecording =
+    r && r.scoredRecordings > 0 ? num(r.trainingEarningsTokens) / r.scoredRecordings : null;
+  // Local value per DL, taken from the api's own balance conversion so the
+  // app never re-derives the token and FX rates itself.
+  const rate = d && num(d.balance) > 0 ? num(d.balanceInLocalCurrency) / num(d.balance) : 0;
+  const error = dashboard.error ?? chart.error;
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: t.bg }}>
-      <FlatList
-        data={items}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={[styles.list, { paddingBottom: clearance }]}
-        refreshControl={
-          <RefreshControl
-            refreshing={history.isRefetching && !history.isFetchingNextPage}
-            onRefresh={() => {
-              void dashboard.refetch();
-              void chart.refetch();
-              void history.refetch();
-            }}
-            tintColor={t.accent}
-            colors={[t.accent]}
-          />
+      <LedgerList
+        query={history}
+        bottomInset={clearance}
+        onRefresh={refetchHeader}
+        search={search}
+        onSearch={setSearch}
+        searchPlaceholder="Search earnings"
+        filters={EARNING_FILTERS}
+        filterIndex={filterIndex}
+        onFilter={setFilterIndex}
+        emptyText={
+          q ? `No earnings match “${q}”.` : 'No earnings yet. Approved recordings earn Dial.'
         }
-        onEndReachedThreshold={0.4}
-        onEndReached={() => {
-          if (history.hasNextPage && !history.isFetchingNextPage) void history.fetchNextPage();
-        }}
-        ListHeaderComponent={
-          <View style={{ gap: space.lg, marginBottom: space.sm }}>
+        header={
+          <View style={{ gap: space.lg }}>
             <AppHeader title="Earnings" />
             {error ? <ErrorBanner message={errorMessage(error)} /> : null}
 
-            {d ? (
-              <View style={styles.summary}>
-                <Summary label="Training" value={formatDl(d.trainingEarningsTokens, 0)} />
-                <Summary label="Referrals" value={formatDl(d.referralEarningsTokens, 0)} />
-                <Summary label="All time" value={formatDl(d.totalTokensSinceJoin, 0)} />
-              </View>
-            ) : null}
+            <MetricGrid>
+              <Metric
+                icon="mic"
+                label="Training"
+                value={d ? formatDl(d.trainingEarningsTokens, 0) : '—'}
+                sub={
+                  perRecording !== null
+                    ? `≈ ${formatDl(perRecording)} per scored recording`
+                    : 'from scored recordings'
+                }
+              />
+              <Metric
+                icon="people"
+                label="Referrals"
+                value={d ? formatDl(d.referralEarningsTokens, 0) : '—'}
+                sub={d ? `${d.referrals.invitedCount} invited` : 'from people you invited'}
+              />
+              <Metric
+                icon="calendar"
+                label="This month"
+                value={thisMonth !== undefined ? formatDl(thisMonth, 0) : '—'}
+                sub={
+                  d?.localCurrency && thisMonth !== undefined && rate > 0
+                    ? `≈ ${formatMoney(num(thisMonth) * rate, d.localCurrency.code)}`
+                    : 'earned so far'
+                }
+              />
+              <Metric
+                icon="infinite"
+                label="All time"
+                value={d ? formatDl(d.totalTokensSinceJoin, 0) : '—'}
+                sub="every credit since you joined"
+              />
+            </MetricGrid>
 
             <Card>
               <View style={styles.ranges}>
-                {RANGES.map((r) => {
-                  const selected = r.key === range;
+                {RANGES.map((option) => {
+                  const selected = option.key === range;
                   return (
                     <Pressable
-                      key={r.key}
+                      key={option.key}
                       accessibilityRole="button"
                       accessibilityState={{ selected }}
-                      onPress={() => setRange(r.key)}
+                      onPress={() => setRange(option.key)}
                       style={[
                         styles.range,
                         { backgroundColor: selected ? t.accent : t.surfaceMuted },
                       ]}
                     >
                       <Text style={{ color: selected ? t.onAccent : t.ink, fontWeight: '800' }}>
-                        {r.label}
+                        {option.label}
                       </Text>
                     </Pressable>
                   );
@@ -120,43 +151,16 @@ export default function EarningsScreen() {
               )}
             </Card>
 
-            <Text style={[styles.h2, { color: t.ink }]}>History</Text>
+            <Text style={[styles.h2, { color: t.ink }]}>All earnings</Text>
           </View>
         }
-        ListEmptyComponent={
-          history.isLoading ? (
-            <ActivityIndicator color={t.accent} />
-          ) : (
-            <Body muted>No earnings yet. Approved recordings earn Dial.</Body>
-          )
-        }
-        ListFooterComponent={
-          history.isFetchingNextPage ? <ActivityIndicator color={t.accent} /> : undefined
-        }
-        renderItem={({ item }) => <LedgerRow item={item} />}
       />
     </SafeAreaView>
   );
 }
 
-function Summary({ label, value }: { label: string; value: string }) {
-  const t = useTheme();
-  return (
-    <View style={[styles.summaryCell, { backgroundColor: t.surface, borderColor: t.line }]}>
-      <Text style={[styles.summaryValue, { color: t.ink }]} numberOfLines={1} adjustsFontSizeToFit>
-        {value}
-      </Text>
-      <Text style={{ color: t.muted, fontSize: 12, fontWeight: '700' }}>{label}</Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  list: { padding: space.lg, gap: space.sm },
   h2: { fontSize: 18, fontWeight: '900' },
-  summary: { flexDirection: 'row', gap: space.sm },
-  summaryCell: { flex: 1, borderWidth: 1, borderRadius: radius.md, padding: space.md, gap: 2 },
-  summaryValue: { fontSize: 18, fontWeight: '900' },
   ranges: { flexDirection: 'row', gap: space.xs },
   range: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: radius.sm },
   total: { fontSize: 26, fontWeight: '900' },

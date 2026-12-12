@@ -263,3 +263,168 @@ export interface AvatarUploadUrl {
   key: string;
   expiresInSeconds: number;
 }
+
+// --- GET /settings/public (no auth). Only the fields the app reads. ---
+
+export interface PublicSettings {
+  domainConversationTaskEnabled?: boolean;
+  dialectValidationTaskEnabled?: boolean;
+  dialectValidationPayoutTokens?: string | null;
+  dialectValidationMinSeconds?: number;
+  trainingEconomyEnabled?: boolean;
+  phoneVerificationRequired?: boolean;
+  manualPhoneVerificationEnabled?: boolean;
+  isFlutterwavePayoutsEnabled?: boolean;
+  isStripePayoutsEnabled?: boolean;
+  isPlatformPayoutEnabled?: boolean;
+  isCryptoWithdrawalsEnabled?: boolean;
+  allowedWithdrawalCurrencies?: string | null;
+  allowedWithdrawalNetworks?: string | null;
+  isKycRequiredForWithdrawals?: boolean;
+  kycMinWithdrawalTokens?: string | null;
+}
+
+// --- Domain Conversation task (services/api/src/domain-conversations) ---
+
+export interface DomainConversationAssignment {
+  assignmentId: string;
+  promptId: string;
+  domain: string;
+  promptText: string;
+  dialectTag: string;
+  dialectName: string;
+  minDurationSeconds: number;
+  maxDurationSeconds: number;
+}
+
+export interface DomainConversationSubmission {
+  id: string;
+  status: SubmissionStatus;
+  tokensSpent: string;
+  compositeScore: string | null;
+  payoutTokenAmount: string | null;
+  rejectionReason: string | null;
+  durationMs: number;
+  audioUrl: string | null;
+  createdAt: string;
+  scoredAt: string | null;
+  settledAt: string | null;
+  prompt: { domain: string; text: string } | null;
+}
+
+export interface DomainConversationPage {
+  items: DomainConversationSubmission[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+}
+
+// --- Dialect Validation task (services/api/src/word-validation) ---
+
+export interface ValidationItem {
+  recordingId: string;
+  audioUrl: string;
+  wordOptions: { id: string; text: string }[];
+  dialectTag: string;
+  dialectName: string;
+  presentmentToken: string;
+}
+
+export type ValidationFlag =
+  | 'WRONG_DIALECT'
+  | 'NO_AUDIO'
+  | 'UNCLEAR_NOISY'
+  | 'MULTIPLE_SPEAKERS'
+  | 'TOO_FAST'
+  | 'TOO_SLOW'
+  | 'NO_WORD_MATCH';
+
+export interface ValidationResult {
+  validationId: string;
+  rewarded: boolean;
+  rewardAmount: string | null;
+  misplaced: boolean;
+}
+
+// --- KYC (services/api/src/kyc) ---
+
+export type KycStatus =
+  'NOT_STARTED' | 'IN_PROGRESS' | 'IN_REVIEW' | 'APPROVED' | 'DECLINED' | 'ABANDONED' | 'EXPIRED';
+
+export interface KycStatusResult {
+  kycStatus: KycStatus;
+  kycVerifiedAt: string | null;
+}
+
+export interface KycSession {
+  sessionId: string;
+  url: string;
+  provider: 'didit' | 'self';
+}
+
+// --- WhatsApp peer phone verification (services/api/src/whatsapp-validator) ---
+
+export interface Integration {
+  id: string;
+  slug: string;
+  name?: string;
+  feeTokenAmount?: string | null;
+}
+
+export type WhatsappRequestStatus =
+  'PENDING' | 'CLAIMED' | 'VERIFIED' | 'REJECTED' | 'EXPIRED' | 'CANCELLED';
+
+export interface WhatsappRequest {
+  id: string;
+  phoneNumber: string;
+  status: WhatsappRequestStatus;
+  feeTokenAmount: string;
+  verifiedAt: string | null;
+  rejectedAt: string | null;
+  expiresAt: string;
+  createdAt: string;
+  validatorPhoneNumber: string | null;
+  validatorFirstName: string | null;
+  validatorLastName: string | null;
+}
+
+export interface WhatsappRequestCreated {
+  requestId: string;
+  code: string;
+  feeTokenAmount: string;
+  expiresAt: string;
+}
+
+// --- Payout accounts (services/api/src/wallet/payout-accounts.controller.ts) ---
+
+export type PayoutAccountType = 'BANK' | 'MOBILE_MONEY' | 'STRIPE_CONNECT' | 'STABLECOIN_WALLET';
+
+export interface PayoutAccount {
+  id: string;
+  type: PayoutAccountType;
+  country: string;
+  currency: string;
+  provider: string;
+  isDefault: boolean;
+  verificationStatus: 'UNVERIFIED' | 'PENDING' | 'VERIFIED' | 'FAILED';
+  bankCode: string | null;
+  bankName: string | null;
+  accountNumberMasked: string | null;
+  accountName: string | null;
+  mobileMoneyNetwork: string | null;
+  mobileMoneyNumberMasked: string | null;
+  stripeConnectAccountId: string | null;
+  stripeDetailsSubmitted: boolean | null;
+  stripePayoutsEnabled: boolean | null;
+  stablecoinAsset: string | null;
+  stablecoinNetwork: string | null;
+  walletAddressMasked: string | null;
+  lastUsedAt: string | null;
+  createdAt: string;
+}
+
+export interface Bank {
+  code: string;
+  name: string;
+}

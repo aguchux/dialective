@@ -1,11 +1,13 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 
 import { useAuth } from '@/auth/AuthProvider';
 import { SubHeader } from '@/components/SubHeader';
+import { Chips } from '@/components/ListControls';
 import { Badge, Body, Button, Card, ErrorBanner, Field, Screen } from '@/components/ui';
+import { WhatsappPeerVerify } from '@/features/phone/WhatsappPeerVerify';
 import { api } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
-import { openWeb } from '@/lib/links';
+import { useIntegrations } from '@/lib/queries';
 import type { OtpRequestResult, PublicUser } from '@/lib/types';
 import { useTheme } from '@/theme';
 
@@ -14,14 +16,22 @@ function looksLikeE164(value: string) {
   return /^\+[1-9]\d{6,14}$/.test(value);
 }
 
+type Method = 'sms' | 'whatsapp';
+
 /**
- * Add or change the phone number and verify it with a 6-digit code sent by
- * SMS or WhatsApp: POST /auth/phone/otp, then POST /auth/phone/verify. The
- * code is bound to the number it was sent to.
+ * Add or change the phone number and verify it, the same two ways as the
+ * web "Verify mobile" dialog (the check P2P trading relies on):
+ * - SMS code: POST /auth/phone/otp, then POST /auth/phone/verify. The code
+ *   is bound to the number it was sent to.
+ * - WhatsApp peer verification, offered when that integration is enabled.
  */
 export default function PhoneScreen() {
   const t = useTheme();
-  const { user, applyUser } = useAuth();
+  const { user, applyUser, refreshUser } = useAuth();
+  const integrations = useIntegrations();
+  const whatsapp = integrations.data?.find((i) => i.slug === 'whatsapp-validator');
+  const [method, setMethod] = useState<Method>('sms');
+  const onPeerVerified = useCallback(() => void refreshUser(), [refreshUser]);
   const [phone, setPhone] = useState(user?.phoneNumber ?? '');
   const [request, setRequest] = useState<{ id: string; phone: string } | null>(null);
   const [code, setCode] = useState('');
@@ -96,12 +106,31 @@ export default function PhoneScreen() {
         </Body>
       </Card>
 
-      <ErrorBanner message={error} />
-      {done ? (
+      {whatsapp ? (
+        <Chips
+          options={[
+            { key: 'sms', label: 'SMS code' },
+            { key: 'whatsapp', label: 'WhatsApp peer check' },
+          ]}
+          value={method}
+          onChange={setMethod}
+        />
+      ) : null}
+
+      {method === 'whatsapp' && whatsapp ? (
+        <WhatsappPeerVerify
+          initialPhone={user.phoneNumber ?? ''}
+          fee={whatsapp.feeTokenAmount}
+          onVerified={onPeerVerified}
+        />
+      ) : null}
+
+      {method === 'sms' ? <ErrorBanner message={error} /> : null}
+      {method === 'sms' && done ? (
         <Body style={{ color: t.success, fontWeight: '700' }}>Your phone number is verified.</Body>
       ) : null}
 
-      {!request ? (
+      {method !== 'sms' ? null : !request ? (
         <Card>
           <Field
             label={user.phoneNumber ? 'New phone number' : 'Phone number'}
@@ -135,16 +164,9 @@ export default function PhoneScreen() {
         </Card>
       )}
 
-      <Card>
-        <Body muted>
-          Not receiving codes? You can verify with a WhatsApp check on the website instead.
-        </Body>
-        <Button
-          label="Verify on the website"
-          variant="secondary"
-          onPress={() => void openWeb('/dashboard?view=profile')}
-        />
-      </Card>
+      {method === 'sms' && whatsapp ? (
+        <Body muted>Not receiving codes? Use the WhatsApp peer check instead.</Body>
+      ) : null}
     </Screen>
   );
 }

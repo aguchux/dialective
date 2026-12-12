@@ -1,5 +1,6 @@
-import { Type } from 'class-transformer';
-import { IsIn, IsInt, IsISO8601, IsOptional, Max, Min } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import { IsIn, IsInt, IsISO8601, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { LedgerEntryType } from '@dialectiva/db';
 
 export class ListEarningsDto {
   @IsOptional()
@@ -37,4 +38,17 @@ export class ListEarningsDto {
   @IsOptional()
   @IsIn(['earned', 'other-credits'])
   category?: 'earned' | 'other-credits';
+
+  /** Comma-separated ledger types (?type=TRAINING_PAYOUT,REFERRAL_COMMISSION). */
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.split(',') : value))
+  @IsIn(Object.values(LedgerEntryType), { each: true })
+  type?: LedgerEntryType[];
+
+  /** Case-insensitive search over the reference and the type name (see ledger-search.util.ts). */
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @MaxLength(100)
+  q?: string;
 }

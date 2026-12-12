@@ -50,6 +50,7 @@ import { PlatformSettingsService } from '../settings/platform-settings.service';
 import { OtpService } from '../otp/otp.service';
 import { resolveOtpDestination } from '../otp/otp.util';
 import { SmsService } from '../sms/sms.service';
+import { ledgerListWhere } from './ledger-search.util';
 import { NowPaymentsApiError, NowPaymentsService } from './nowpayments.service';
 import type { StablecoinNetwork } from './stablecoin-networks';
 import { FlutterwaveService } from './flutterwave.service';
@@ -784,7 +785,7 @@ export class WalletController {
     const wallet = await this.getOrCreateWallet(req.user.sub);
     const where: Prisma.LedgerEntryWhereInput = {
       walletId: wallet.id,
-      type: { in: EARNING_ENTRY_TYPES },
+      ...ledgerListWhere(EARNING_ENTRY_TYPES, query.type, query.q),
       ...(query.from || query.to
         ? {
             createdAt: {
@@ -1026,8 +1027,23 @@ export class WalletController {
     const wallet = await this.getOrCreateWallet(req.user.sub);
     const where: Prisma.LedgerEntryWhereInput = {
       walletId: wallet.id,
-      ...(query.category === 'earned' ? { type: { in: LIFETIME_CREDIT_ENTRY_TYPES } } : {}),
-      ...(query.category === 'other-credits' ? { type: { in: EXTERNAL_TOPUP_ENTRY_TYPES } } : {}),
+      ...ledgerListWhere(
+        query.category === 'earned'
+          ? LIFETIME_CREDIT_ENTRY_TYPES
+          : query.category === 'other-credits'
+            ? EXTERNAL_TOPUP_ENTRY_TYPES
+            : null,
+        query.type,
+        query.q,
+      ),
+      ...(query.from || query.to
+        ? {
+            createdAt: {
+              ...(query.from ? { gte: new Date(query.from) } : {}),
+              ...(query.to ? { lt: new Date(query.to) } : {}),
+            },
+          }
+        : {}),
     };
     const skip = (query.page - 1) * query.pageSize;
     const [entries, total] = await Promise.all([

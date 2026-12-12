@@ -109,8 +109,18 @@ export default function ProfileScreen() {
         <Row
           icon="create"
           label="Edit profile"
-          sub="Name, gender, dialect, notifications"
+          sub="Name, gender, country of origin"
           href="/profile-edit"
+        />
+        <Row
+          icon="language"
+          label="Training dialect"
+          sub={
+            user.dialectTag
+              ? `${user.dialectTag}${user.dialectVariantTag ? ` / ${user.dialectVariantTag}` : ''}`
+              : 'Choose your dialect and subdialect'
+          }
+          href="/dialect"
         />
         <Row
           icon="call"
@@ -123,16 +133,29 @@ export default function ProfileScreen() {
           href="/phone"
         />
         <Row
+          icon="finger-print"
+          label="Identity verification"
+          sub={humanizeEnum(user.kycStatus || 'NOT_STARTED')}
+          href="/verify-identity"
+        />
+        <Row
+          icon="card"
+          label="Payout accounts"
+          sub="Bank, mobile money or USDT wallet"
+          href="/payout-accounts"
+        />
+        <Row
           icon="shield-checkmark"
           label="Security"
           sub="Password, two-step sign-in, delete account"
           href="/security"
         />
+        <Row icon="notifications" label="Notifications" sub="Your inbox" href="/notifications" />
         <Row
-          icon="notifications"
-          label="Notifications"
-          sub="Your inbox"
-          href="/notifications"
+          icon="options"
+          label="Notification settings"
+          sub="Email, SMS, courses, news, offers"
+          href="/notification-settings"
           last
         />
       </Card>
@@ -159,7 +182,6 @@ export default function ProfileScreen() {
       </Card>
 
       <Card style={{ padding: 0, gap: 0 }}>
-        <WebRow icon="id-card" label="Identity check" path="/dashboard?view=profile" />
         <WebRow icon="school" label="Learning Center" path="/learn" />
         <WebRow icon="help-buoy" label="Help & FAQ" path="/faq" last />
       </Card>
