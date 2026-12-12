@@ -92,6 +92,11 @@ function RootNavigator() {
           name="train"
           options={{ presentation: 'fullScreenModal', gestureEnabled: false }}
         />
+        <Stack.Screen name="notifications" />
+        <Stack.Screen name="profile-edit" />
+        <Stack.Screen name="phone" />
+        <Stack.Screen name="security" />
+        <Stack.Screen name="delete-account" />
       </Stack.Protected>
     </Stack>
   );

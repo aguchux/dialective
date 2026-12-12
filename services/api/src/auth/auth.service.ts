@@ -46,6 +46,14 @@ import { adminActionContextHash } from '../wallet/otp-context.util';
 import { generateOtpCode, hashOtpCode, resolveOtpDestination } from '../otp/otp.util';
 import { isOnAuditHold } from '../common/audit-hold.util';
 import { trainerRatingValue } from '../common/trainer-rating.util';
+import {
+  AVATAR_CONTENT_TYPES,
+  AVATAR_MAX_BYTES,
+  type AvatarContentType,
+  avatarBucket,
+  avatarKeyPrefix,
+  avatarPublicUrl,
+} from './avatar';
 import { planWithdrawalReversal } from '../wallet/withdrawal-reversal.util';
 
 const SMSLIVE247_NATIVE_OTP_REQUEST_ID = 'smslive247-native';
@@ -85,6 +93,8 @@ export interface PublicUser {
   emailVerified: boolean;
   phoneNumber: string | null;
   phoneVerified: boolean;
+  /** Public URL of the profile photo, or null. */
+  avatarUrl: string | null;
   kycStatus: string;
   kycVerifiedAt: string | null;
   originCountryId: string | null;
@@ -150,6 +160,7 @@ function toPublicUser(user: UserWithDialect): PublicUser {
     emailVerified: user.emailVerified !== null,
     phoneNumber: user.phoneNumber,
     phoneVerified: user.phoneVerifiedAt !== null,
+    avatarUrl: avatarPublicUrl(user.avatarKey),
     kycStatus: user.kycStatus,
     kycVerifiedAt: user.kycVerifiedAt?.toISOString() ?? null,
     originCountryId: user.originCountryId,
@@ -891,6 +902,78 @@ export class AuthService {
       throw new NotFoundException('User not found');
     }
     return toPublicUser(user);
+  }
+
+  /**
+   * Step 1 of a profile-photo change: a presigned public-read PUT for a key
+   * the server picks under the caller's own avatars/<userId>/ prefix.
+   */
+  async createAvatarUploadUrl(userId: string, contentType: AvatarContentType) {
+    const key = `${avatarKeyPrefix(userId)}${randomUUID()}.${AVATAR_CONTENT_TYPES[contentType]}`;
+    const signed = await this.storage.createPresignedUploadUrl(
+      avatarBucket(),
+      key,
+      contentType,
+      true,
+    );
+    return { uploadUrl: signed.url, key, expiresInSeconds: signed.expiresInSeconds };
+  }
+
+  /**
+   * Step 2: point the profile at an uploaded photo. The key must be under
+   * the caller's prefix and the object must exist, be an allowed image type
+   * and fit the size cap. The previous photo is deleted best effort.
+   */
+  async setAvatar(userId: string, key: string): Promise<PublicUser> {
+    if (!key.startsWith(avatarKeyPrefix(userId)) || key.includes('..')) {
+      throw new BadRequestException('Invalid photo key');
+    }
+    let meta: { contentLength: number; contentType: string | null };
+    try {
+      meta = await this.storage.getObjectMetadata(avatarBucket(), key);
+    } catch {
+      throw new UnprocessableEntityException('Photo upload not found. Please upload it again.');
+    }
+    const typeOk = !!meta.contentType && meta.contentType in AVATAR_CONTENT_TYPES;
+    if (!typeOk || meta.contentLength <= 0 || meta.contentLength > AVATAR_MAX_BYTES) {
+      await this.deleteAvatarObject(key);
+      throw new UnprocessableEntityException('Photo must be a JPEG, PNG or WebP image up to 5 MB.');
+    }
+    const previous = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { avatarKey: true },
+    });
+    const user = await this.prisma.user.update({
+      where: { id: userId },
+      data: { avatarKey: key },
+      include: { dialect: true, dialectVariant: true },
+    });
+    if (previous?.avatarKey && previous.avatarKey !== key) {
+      await this.deleteAvatarObject(previous.avatarKey);
+    }
+    return toPublicUser(user);
+  }
+
+  async removeAvatar(userId: string): Promise<PublicUser> {
+    const previous = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { avatarKey: true },
+    });
+    const user = await this.prisma.user.update({
+      where: { id: userId },
+      data: { avatarKey: null },
+      include: { dialect: true, dialectVariant: true },
+    });
+    if (previous?.avatarKey) await this.deleteAvatarObject(previous.avatarKey);
+    return toPublicUser(user);
+  }
+
+  private async deleteAvatarObject(key: string): Promise<void> {
+    try {
+      await this.storage.deleteObject(avatarBucket(), key);
+    } catch (err) {
+      this.logger.warn(`Failed to delete avatar object key=${key} err=${err}`);
+    }
   }
 
   /** Product analytics only. A browser can report installation more than once, so retain the first confirmed install time. */
@@ -2234,6 +2317,11 @@ export class AuthService {
     }
 
     await this.deleteUserAudio(userId);
+    const avatar = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { avatarKey: true },
+    });
+    if (avatar?.avatarKey) await this.deleteAvatarObject(avatar.avatarKey);
     await this.prisma.user.delete({ where: { id: userId } });
     this.logger.log(`User deleted: admin=${adminId} user=${userId}`);
     return { id: userId, deleted: true };

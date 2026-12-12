@@ -1569,4 +1569,40 @@ describe('WordsService', () => {
       expect(prisma.wordRecording.count).not.toHaveBeenCalled();
     });
   });
+
+  describe('listMine', () => {
+    it('filters by status and searches prompt and typed text case-insensitively', async () => {
+      prisma.wordRecording.count.mockResolvedValue(0);
+      await service.listMine(trainer.id, {
+        page: 2,
+        pageSize: 20,
+        status: ['SCORED' as any],
+        q: ' water ',
+      } as any);
+      const contains = { contains: 'water', mode: 'insensitive' };
+      expect(prisma.wordRecording.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            userId: trainer.id,
+            status: { in: ['SCORED'] },
+            OR: [
+              { word: { is: { text: contains } } },
+              { sentence: { is: { text: contains } } },
+              { translationText: contains },
+            ],
+          },
+          skip: 20,
+          take: 20,
+        }),
+      );
+    });
+
+    it('adds no search clause for an empty query', async () => {
+      prisma.wordRecording.count.mockResolvedValue(0);
+      await service.listMine(trainer.id, { page: 1, pageSize: 10, q: '  ' } as any);
+      expect(prisma.wordRecording.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { userId: trainer.id } }),
+      );
+    });
+  });
 });

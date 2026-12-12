@@ -16,6 +16,8 @@ export interface PublicUser {
   emailVerified: boolean;
   phoneNumber: string | null;
   phoneVerified: boolean;
+  /** Public URL of the profile photo (PUT /auth/me/avatar), or null. */
+  avatarUrl: string | null;
   kycStatus: string;
   originCountryId: string | null;
   countryId: string | null;
@@ -25,6 +27,14 @@ export interface PublicUser {
   dialectVariantTag: string | null;
   onboardingComplete: boolean;
   referralCode: string;
+  emailNotificationsEnabled: boolean;
+  smsNotificationsEnabled: boolean;
+  twoFactorEmailEnabled: boolean;
+  twoFactorSmsEnabled: boolean;
+  marketingNotificationsEnabled: boolean;
+  blogNewsNotificationsEnabled: boolean;
+  courseNotificationsEnabled: boolean;
+  trainerRating?: string | null;
   walletBalance?: string;
   pendingScoringTokens?: string;
   pendingScoringCount?: number;
@@ -131,12 +141,6 @@ export interface SubmissionsPage {
   pageSize: number;
   total: number;
   totalPages: number;
-  analytics: {
-    totalApproved: number;
-    approvedThisWeek: number;
-    approvedThisMonth: number;
-    lastApprovalAt: string | null;
-  };
 }
 
 export interface LocalCurrency {
@@ -163,6 +167,10 @@ export interface TrainerDashboardSummary {
   paidOutTokens: string;
   pendingPayoutTokens: string;
   completedTasksForWithdrawal: number;
+  minCompletedTasksForWithdrawal?: number;
+  fundedTokens?: string;
+  otherCreditsTokens?: string;
+  monthlyEarnings?: { month: string; amount: string }[];
   recentActivity: {
     id: string;
     type: string;
@@ -171,4 +179,87 @@ export interface TrainerDashboardSummary {
     createdAt: string;
   }[];
   referrals: { code: string; invitedCount: number };
+}
+
+// --- Notifications inbox (services/api/src/notifications) ---
+
+export type SystemUpdateKind = 'MAINTENANCE' | 'COURSE' | 'BLOG' | 'MESSAGE';
+
+export interface InboxNotification {
+  id: string;
+  readAt: string | null;
+  createdAt: string;
+  update: {
+    id: string;
+    kind: SystemUpdateKind;
+    title: string;
+    message: string;
+    href: string | null;
+    createdAt: string;
+  };
+}
+
+export interface NotificationsPage {
+  items: InboxNotification[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+  unreadCount: number;
+}
+
+// --- Wallet reads (services/api/src/wallet) ---
+
+export interface TrainerReport {
+  from: string;
+  to: string;
+  totals: {
+    recordings: number;
+    scoredRecordings: number;
+    avgScore: number | string | null;
+    avgCompositeScore: number | string | null;
+    trainingEarningsTokens: string;
+    referralEarningsTokens: string;
+    totalEarningsTokens: string;
+    totalTokensSinceJoin: string;
+    otherCreditsTokens: string;
+    availableBalanceTokens: string;
+    heldBalanceTokens: string;
+    totalWithdrawnTokens: string;
+  };
+  daily: { date: string; recordings: number; earningsTokens: string }[];
+}
+
+export type EarningsRange = 'today' | 'week' | 'month' | 'year';
+
+export interface EarningsChart {
+  range: EarningsRange;
+  buckets: { label: string; amount: string | number }[];
+}
+
+export interface LedgerItem {
+  id: string;
+  type: string;
+  amount: string;
+  reference: string;
+  createdAt: string;
+}
+
+export interface LedgerPage {
+  items: LedgerItem[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+}
+
+export interface OtpRequestResult {
+  otpRequestId: string;
+  expiresInSeconds: number;
+}
+
+export interface AvatarUploadUrl {
+  uploadUrl: string;
+  key: string;
+  expiresInSeconds: number;
 }

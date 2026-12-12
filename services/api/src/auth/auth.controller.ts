@@ -9,6 +9,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -38,6 +39,7 @@ import { AssignValidatorDialectDto } from './dto/assign-validator-dialect.dto';
 import { LockUserDto } from './dto/lock-user.dto';
 import { DeleteUserDto } from './dto/delete-user.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
+import { CreateAvatarUploadUrlDto, SetAvatarDto } from './dto/avatar.dto';
 import { UpdateTwoFactorDto } from './dto/update-two-factor.dto';
 import { CloseAccountDto } from './dto/close-account.dto';
 import { ListUserActivityDto } from './dto/list-user-activity.dto';
@@ -197,6 +199,30 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   updateMe(@CurrentUser() user: AccessTokenClaims, @Body() dto: UpdateProfileDto) {
     return this.auth.updateProfile(user.sub, dto);
+  }
+
+  @Post('me/avatar/upload-url')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 10, ttl: 10 * 60 * 1000 } })
+  createAvatarUploadUrl(
+    @CurrentUser() user: AccessTokenClaims,
+    @Body() dto: CreateAvatarUploadUrlDto,
+  ) {
+    return this.auth.createAvatarUploadUrl(user.sub, dto.contentType);
+  }
+
+  @Put('me/avatar')
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 10, ttl: 10 * 60 * 1000 } })
+  setAvatar(@CurrentUser() user: AccessTokenClaims, @Body() dto: SetAvatarDto) {
+    return this.auth.setAvatar(user.sub, dto.key);
+  }
+
+  @Delete('me/avatar')
+  @UseGuards(JwtAuthGuard)
+  removeAvatar(@CurrentUser() user: AccessTokenClaims) {
+    return this.auth.removeAvatar(user.sub);
   }
 
   @Post('me/pwa-install')

@@ -31,6 +31,16 @@ apply here too.
   accounts, P2P, KYC). They open through `openWeb()` in `src/lib/links.ts`.
   Don't add a native one without a dedicated review of the OTP, KYC and ledger
   flows.
+- **No markets or P2P.** The P2P market, trades and integrations are
+  web-only. Don't add a screen, ring action or link for them.
+- **Navigation is the centre launcher** (`src/components/launcher.tsx`, the
+  same design as CrowdCTV's `RingLauncher`), not a tab bar. A new feature
+  gets a ring item in `src/app/(tabs)/_layout.tsx`. Main screens start with
+  `AppHeader` (bell with unread badge, then the avatar) and pad their bottom
+  by `useLauncherClearance()` so the last row clears the button.
+- **Public-read uploads send `x-amz-acl: public-read`.** The profile-photo
+  URL is signed with that ACL; without the header Spaces stores the object
+  private and the avatar 403s (`src/features/profile/avatar.ts`).
 - **Display terminology:** "Dial" in prose, "DL" as the unit (`formatDl`).
 - **Not part of the root npm workspaces.** This is a standalone project with
   its own lockfile. `.npmrc` sets `legacy-peer-deps`, because expo-router's
@@ -43,12 +53,16 @@ src/app/            Expo Router routes only
   _layout.tsx       providers + Stack.Protected guards (signed out / onboarding / app)
   (auth)/           login, register, verify-otp, forgot-password
   onboarding.tsx    country / dialect / subdialect
-  (tabs)/           Home, Recordings, Wallet (read-only), Profile
+  (tabs)/           Home (metrics), Recordings, Earnings, Wallet (read-only), Profile;
+                    _layout.tsx swaps the tab bar for the centre launcher
   train.tsx         full-screen training loop
+  notifications.tsx, profile-edit.tsx, phone.tsx, security.tsx, delete-account.tsx
 src/auth/           AuthProvider (session restore, login/OTP, sign out)
 src/lib/            api client, token store, errors, types, queries, format, links
 src/features/training/  recorder hook, upload, QRAC sheet, pure rules + tests
-src/components/     UI primitives, SelectField
+src/features/profile/   avatar pick + upload
+src/features/notifications/  push registration, link target
+src/components/     UI primitives, launcher, AppHeader/Avatar, SubHeader, BarChart, LedgerRow
 ```
 
 ## Checks before finishing

@@ -222,7 +222,8 @@ export default function TrainScreen() {
       setResult(saved);
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.recordings });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.recordingsAll });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.report });
     } catch (err) {
       setError(errorMessage(err, 'Unable to submit the recording.'));
     } finally {

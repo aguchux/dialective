@@ -8,6 +8,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { randomUUID } from 'crypto';
+import type { Prisma } from '@dialectiva/db';
 import { PrismaService } from '../prisma/prisma.service';
 import { PlatformSettingsService } from '../settings/platform-settings.service';
 import { isEconomyEnabledForUser } from '../settings/training-economy.util';
@@ -633,7 +634,21 @@ export class WordsService {
    * which is the more useful column to show anyway).
    */
   async listMine(userId: string, query: ListSubmissionsDto) {
-    const where = { userId, ...(query.status ? { status: { in: query.status } } : {}) };
+    const q = query.q?.trim();
+    const contains = q ? { contains: q, mode: 'insensitive' as const } : undefined;
+    const where: Prisma.WordRecordingWhereInput = {
+      userId,
+      ...(query.status ? { status: { in: query.status } } : {}),
+      ...(contains
+        ? {
+            OR: [
+              { word: { is: { text: contains } } },
+              { sentence: { is: { text: contains } } },
+              { translationText: contains },
+            ],
+          }
+        : {}),
+    };
     const skip = (query.page - 1) * query.pageSize;
     const [items, total] = await Promise.all([
       this.prisma.wordRecording.findMany({

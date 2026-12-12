@@ -546,8 +546,13 @@ a second client of `api`, exactly like `frontend/`: no backend of its own, no
 database access, and it holds identity only as the token pair `api` issues
 (stored in SecureStore). It covers login/2FA/register, onboarding, the
 word-training loop (the same rules as `WordTrainingDialog.tsx`; change both
-together), recordings, and a **read-only** wallet. Fund-moving flows
-(deposits, withdrawals, payout accounts, P2P, KYC) open the web app instead.
+together), a metrics home, searchable recordings with playback, earnings, the
+notification inbox, profile editing with a photo (`User.avatarKey`,
+`/auth/me/avatar*`, public marketing bucket), phone verification, security,
+in-app account deletion (the soft close at `/auth/me/close`), and a
+**read-only** wallet. Fund-moving flows (deposits, withdrawals, payout
+accounts, KYC) open the web app instead; markets and P2P are not in the app
+at all.
 Native requests send no `Origin`, so `CORS_ALLOWED_ORIGINS` needs no entry
 for it. Push notifications: the app registers its Expo push token
 (`PushDevice`, `PUT /notifications/push-devices`), and `NotificationsService.publishUpdate`

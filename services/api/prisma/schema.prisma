@@ -131,6 +131,10 @@ model User {
   emailVerified                   DateTime?
   phoneNumber                     String?                      @unique // E.164 international format, e.g. "+2348012345678"
   phoneVerifiedAt                 DateTime?
+  // Profile photo: object key in the public marketing bucket
+  // (avatars/<userId>/<uuid>.<ext>), generated server-side by
+  // POST /auth/me/avatar/upload-url and set by PUT /auth/me/avatar.
+  avatarKey                       String?
   // HMAC of the DIDIT-approved identity document. It is never returned by
   // the API and makes a second approval for the same identity impossible.
   diditIdentityFingerprint        String?                      @unique

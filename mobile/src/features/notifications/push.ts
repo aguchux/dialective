@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
@@ -76,6 +77,18 @@ export async function unregisterFromPush(): Promise<void> {
  * onboarded), and opens a tapped notification's link.
  */
 export function usePushNotifications(enabled: boolean) {
+  const queryClient = useQueryClient();
+
+  // A push means a new inbox item: refresh the bell badge and the inbox now
+  // instead of waiting for the 60-second poll.
+  useEffect(() => {
+    if (!enabled) return;
+    const sub = Notifications.addNotificationReceivedListener(() => {
+      void queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    });
+    return () => sub.remove();
+  }, [enabled, queryClient]);
+
   useEffect(() => {
     if (!enabled) return;
     registerForPush().catch((err: unknown) => {
@@ -95,7 +108,8 @@ export function usePushNotifications(enabled: boolean) {
     handled.current = id;
     // The hook replays the last tap after a relaunch until it's cleared.
     void Notifications.clearLastNotificationResponseAsync();
+    void queryClient.invalidateQueries({ queryKey: ['notifications'] });
     const url = pushTargetUrl(lastResponse.notification.request.content.data?.href, WEB_BASE_URL);
     if (url) void WebBrowser.openBrowserAsync(url);
-  }, [enabled, lastResponse]);
+  }, [enabled, lastResponse, queryClient]);
 }

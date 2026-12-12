@@ -39,6 +39,10 @@ interface AuthContextValue {
   verifyOtp: (ticket: string, code: string) => Promise<void>;
   resendOtp: (ticket: string) => Promise<void>;
   refreshUser: () => Promise<PublicUser | null>;
+  /** Apply a PublicUser an api call already returned (profile edits), skipping a refetch. */
+  applyUser: (next: PublicUser) => void;
+  /** Clear the local session without calling api (after the account is closed). */
+  endLocalSession: () => Promise<void>;
   signOut: () => Promise<void>;
   retryBoot: () => void;
 }
@@ -174,6 +178,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     resetToSignedOut();
   }, [resetToSignedOut]);
 
+  const applyUser = useCallback((next: PublicUser) => setUser(next), []);
+
+  const endLocalSession = useCallback(async () => {
+    // The access token still works for a few minutes after the account is
+    // closed, so the device's push token can still be removed.
+    await unregisterFromPush();
+    await clearTokens();
+    resetToSignedOut();
+  }, [resetToSignedOut]);
+
   const value = useMemo<AuthContextValue>(
     () => ({
       status,
@@ -183,10 +197,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       verifyOtp,
       resendOtp,
       refreshUser,
+      applyUser,
+      endLocalSession,
       signOut,
       retryBoot: () => setBootAttempt((n) => n + 1),
     }),
-    [status, user, signIn, register, verifyOtp, resendOtp, refreshUser, signOut],
+    [
+      status,
+      user,
+      signIn,
+      register,
+      verifyOtp,
+      resendOtp,
+      refreshUser,
+      applyUser,
+      endLocalSession,
+      signOut,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

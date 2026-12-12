@@ -6,22 +6,8 @@ import { useAuth } from '@/auth/AuthProvider';
 import { Button, Checkbox, ErrorBanner, Field, Screen, Title } from '@/components/ui';
 import { errorMessage } from '@/lib/errors';
 import { openWeb } from '@/lib/links';
+import { PASSWORD_MIN_LENGTH, passwordProblem } from '@/lib/password';
 import { space, useTheme } from '@/theme';
-
-// Same rule as services/api/src/common/password-strength.util.ts -- checked
-// here only to save a round-trip; the api remains the enforcing side.
-const PASSWORD_MIN_LENGTH = 12;
-function passwordProblem(value: string): string | null {
-  if (
-    value.length >= PASSWORD_MIN_LENGTH &&
-    /[A-Z]/.test(value) &&
-    /[a-z]/.test(value) &&
-    /\d/.test(value)
-  ) {
-    return null;
-  }
-  return `At least ${PASSWORD_MIN_LENGTH} characters, with an uppercase letter, a lowercase letter and a number.`;
-}
 
 export default function RegisterScreen() {
   const t = useTheme();

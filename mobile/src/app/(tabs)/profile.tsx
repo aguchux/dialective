@@ -1,41 +1,140 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import Constants from 'expo-constants';
-import { Alert, Share, StyleSheet, Text, View } from 'react-native';
+import { router, type Href } from 'expo-router';
+import { useState, type ComponentProps } from 'react';
+import { ActivityIndicator, Alert, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '@/auth/AuthProvider';
-import { Badge, Body, Button, Card, Screen } from '@/components/ui';
+import { AppHeader, Avatar } from '@/components/AppHeader';
+import { useLauncherClearance } from '@/components/launcher';
+import { Badge, Body, Button, Card, ErrorBanner, Screen } from '@/components/ui';
+import { pickAndUploadAvatar, removeAvatar } from '@/features/profile/avatar';
 import { webUrl } from '@/lib/config';
+import { errorMessage } from '@/lib/errors';
 import { humanizeEnum } from '@/lib/format';
 import { openWeb } from '@/lib/links';
-import { space, useTheme } from '@/theme';
+import { radius, space, useTheme } from '@/theme';
+
+type IconName = ComponentProps<typeof Ionicons>['name'];
 
 export default function ProfileScreen() {
   const t = useTheme();
-  const { user, signOut } = useAuth();
+  const clearance = useLauncherClearance();
+  const { user, applyUser, signOut } = useAuth();
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
   if (!user) return null;
   const name = [user.firstName, user.lastName].filter(Boolean).join(' ') || user.email;
 
+  async function changePhoto() {
+    setPhotoError(null);
+    setPhotoBusy(true);
+    try {
+      const next = await pickAndUploadAvatar();
+      if (next) applyUser(next);
+    } catch (err) {
+      setPhotoError(errorMessage(err));
+    } finally {
+      setPhotoBusy(false);
+    }
+  }
+
+  function photoMenu() {
+    if (!user?.avatarUrl) {
+      void changePhoto();
+      return;
+    }
+    Alert.alert('Profile photo', undefined, [
+      { text: 'Choose a new photo', onPress: () => void changePhoto() },
+      {
+        text: 'Remove photo',
+        style: 'destructive',
+        onPress: async () => {
+          setPhotoBusy(true);
+          try {
+            applyUser(await removeAvatar());
+          } catch (err) {
+            setPhotoError(errorMessage(err));
+          } finally {
+            setPhotoBusy(false);
+          }
+        },
+      },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  }
+
   return (
-    <Screen>
-      <Text style={[styles.h1, { color: t.ink }]}>Profile</Text>
-      <Card>
+    <Screen contentStyle={{ paddingBottom: clearance }}>
+      <AppHeader title="Profile" />
+
+      <Card style={{ alignItems: 'center' }}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={user.avatarUrl ? 'Change profile photo' : 'Add a profile photo'}
+          onPress={photoMenu}
+          disabled={photoBusy}
+        >
+          <Avatar user={user} size={96} />
+          <View style={[styles.camera, { backgroundColor: t.accent, borderColor: t.surface }]}>
+            {photoBusy ? (
+              <ActivityIndicator size="small" color={t.onAccent} />
+            ) : (
+              <Ionicons name="camera" size={16} color={t.onAccent} />
+            )}
+          </View>
+        </Pressable>
         <Text style={[styles.name, { color: t.ink }]}>{name}</Text>
         <Body muted>{user.email}</Body>
         <View style={styles.badges}>
           {user.dialectTag ? (
             <Badge
-              label={`Dialect: ${user.dialectTag}${user.dialectVariantTag ? ` / ${user.dialectVariantTag}` : ''}`}
+              label={`${user.dialectTag}${user.dialectVariantTag ? ` / ${user.dialectVariantTag}` : ''}`}
               tone="accent"
             />
           ) : null}
           <Badge
-            label={user.emailVerified ? 'Email verified' : 'Email not verified'}
-            tone={user.emailVerified ? 'good' : 'warn'}
+            label={user.phoneVerified ? 'Phone verified' : 'Phone not verified'}
+            tone={user.phoneVerified ? 'good' : 'warn'}
           />
           <Badge
-            label={`ID check: ${humanizeEnum(user.kycStatus || 'NOT_STARTED')}`}
+            label={`ID: ${humanizeEnum(user.kycStatus || 'NOT_STARTED')}`}
             tone={user.kycStatus === 'APPROVED' ? 'good' : 'neutral'}
           />
         </View>
+        <ErrorBanner message={photoError} />
+      </Card>
+
+      <Card style={{ padding: 0, gap: 0 }}>
+        <Row
+          icon="create"
+          label="Edit profile"
+          sub="Name, gender, dialect, notifications"
+          href="/profile-edit"
+        />
+        <Row
+          icon="call"
+          label="Phone number"
+          sub={
+            user.phoneNumber
+              ? `${user.phoneNumber}${user.phoneVerified ? '' : ' · not verified'}`
+              : 'Add and verify your number'
+          }
+          href="/phone"
+        />
+        <Row
+          icon="shield-checkmark"
+          label="Security"
+          sub="Password, two-step sign-in, delete account"
+          href="/security"
+        />
+        <Row
+          icon="notifications"
+          label="Notifications"
+          sub="Your inbox"
+          href="/notifications"
+          last
+        />
       </Card>
 
       <Card>
@@ -59,23 +158,10 @@ export default function ProfileScreen() {
         />
       </Card>
 
-      <Card>
-        <Text style={[styles.h2, { color: t.ink }]}>Account</Text>
-        <Body muted>
-          Phone verification, identity checks, dialect changes, notifications and password changes
-          are managed on the website.
-        </Body>
-        <Button
-          label="Manage account on the web"
-          variant="secondary"
-          onPress={() => void openWeb('/dashboard?view=profile')}
-        />
-        <Button
-          label="Learning Center"
-          variant="secondary"
-          onPress={() => void openWeb('/learn')}
-        />
-        <Button label="Help & FAQ" variant="secondary" onPress={() => void openWeb('/faq')} />
+      <Card style={{ padding: 0, gap: 0 }}>
+        <WebRow icon="id-card" label="Identity check" path="/dashboard?view=profile" />
+        <WebRow icon="school" label="Learning Center" path="/learn" />
+        <WebRow icon="help-buoy" label="Help & FAQ" path="/faq" last />
       </Card>
 
       <Button
@@ -95,11 +181,120 @@ export default function ProfileScreen() {
   );
 }
 
+function Row({
+  icon,
+  label,
+  sub,
+  href,
+  last,
+}: {
+  icon: IconName;
+  label: string;
+  sub?: string;
+  href: Href;
+  last?: boolean;
+}) {
+  return (
+    <MenuRow icon={icon} label={label} sub={sub} onPress={() => router.push(href)} last={last} />
+  );
+}
+
+function WebRow({
+  icon,
+  label,
+  path,
+  last,
+}: {
+  icon: IconName;
+  label: string;
+  path: string;
+  last?: boolean;
+}) {
+  return (
+    <MenuRow
+      icon={icon}
+      label={label}
+      onPress={() => void openWeb(path)}
+      trailing="open-outline"
+      last={last}
+    />
+  );
+}
+
+function MenuRow({
+  icon,
+  label,
+  sub,
+  onPress,
+  trailing = 'chevron-forward',
+  last,
+}: {
+  icon: IconName;
+  label: string;
+  sub?: string;
+  onPress: () => void;
+  trailing?: IconName;
+  last?: boolean;
+}) {
+  const t = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.row,
+        !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.line },
+        pressed && { backgroundColor: t.surfaceMuted },
+      ]}
+    >
+      <View style={[styles.rowIcon, { backgroundColor: t.accentSoft }]}>
+        <Ionicons name={icon} size={18} color={t.accent} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={[styles.rowLabel, { color: t.ink }]}>{label}</Text>
+        {sub ? (
+          <Text style={{ color: t.muted, fontSize: 13 }} numberOfLines={1}>
+            {sub}
+          </Text>
+        ) : null}
+      </View>
+      <Ionicons name={trailing} size={18} color={t.muted} />
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  h1: { fontSize: 28, fontWeight: '900' },
   h2: { fontSize: 18, fontWeight: '900' },
-  name: { fontSize: 20, fontWeight: '900' },
-  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  name: { fontSize: 22, fontWeight: '900', textAlign: 'center' },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, justifyContent: 'center' },
   code: { fontSize: 22, fontWeight: '900', letterSpacing: 2 },
   version: { textAlign: 'center', fontSize: 12 },
+  camera: {
+    position: 'absolute',
+    right: -2,
+    bottom: -2,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.md,
+    borderRadius: radius.lg,
+  },
+  rowIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rowLabel: { fontSize: 16, fontWeight: '800' },
 });
