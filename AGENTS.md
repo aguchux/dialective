@@ -69,6 +69,39 @@ Postgres and are designed to run exactly once per schedule; running them on
 GCP too would double-execute financial/settlement logic). See
 `k8s/gcp-cloud/README.md` for the full staged rollout runbook.
 
+### golojancluster + Neon (`k8s/overlays/golojan/`)
+
+Since 2026-12-12 the `dai` stack also runs on the `golojancluster` DOKS
+cluster (nyc3, `bitocard` doctl context, kubeconfig
+`terraform/golojancluster-kubeconfig.yaml` — untracked, holds credentials,
+never commit it), with **Postgres on Neon** (`dialectdb-prod`) instead of
+in-cluster. The old `hosoptima-prod` cluster's `dai` namespace is parked
+(everything at 0 replicas, CronJobs suspended), kept as a fallback.
+
+- **Deploy:** `KUBECONFIG=terraform/golojancluster-kubeconfig.yaml OVERLAY=k8s/overlays/golojan k8s/deploy.sh`.
+  The overlay builds on `../prod` (same secret/config env files) and merges
+  `postgres-creds.connection_string` from `secrets/postgres.env` (gitignored;
+  the **pooled** Neon URL). Migrations and `pg_restore` need the **direct**
+  endpoint (host without `-pooler`).
+- **Shared node:** one `s-8vcpu-16gb` node also runs the afrippa, bitocard,
+  crowdctv and golojan namespaces. Worker KEDA maxima are capped in the
+  overlay (whisper 1, vosk 2, quality-gate 4, prompt-audio 1) so `dai` can't
+  starve the other tenants; raise them only with more node capacity.
+- **Ingress:** Traefik (`ingressClassName: traefik`, entrypoint `web`) behind
+  a remote-managed Cloudflare tunnel (`cloudflared` in the `bitocard`
+  namespace). No nginx, cert-manager or LoadBalancers; TLS ends at
+  Cloudflare. Each public host is also a tunnel public hostname pointing at
+  `http://traefik.traefik.svc:80`, configured in the Cloudflare dashboard.
+- **Not deployed there:** Postgres, pgAdmin, the `*-external` and
+  `livekit-rtc` LoadBalancers, the keda-http-add-on `HTTPScaledObject` (api
+  is a fixed 1 replica) and the CPU HPA (no metrics-server). Core KEDA is
+  installed by helm in the `keda` namespace.
+- **CronJobs ship suspended**, including the financial ones; unsuspend each
+  one deliberately, and note that a redeploy re-suspends them until the
+  overlay's suspend patch is changed.
+- **Out-of-band secrets:** `redis-tls` and `rabbitmq-tls` (self-managed
+  certs) must exist in `dai` before the first deploy.
+
 ### Lessons worth keeping (from incidents, not speculation)
 
 - **A CI green check is not proof of a production deploy.** `prisma-migrate.yml` only validates schema/migrations against a disposable CI Postgres — it never touches production. A schema change once merged to `main`, passed that check, and was never actually applied to the live database, silently breaking `/settings/public` and `settlement-job` until caught manually. `prisma-deploy.yml` now runs automatically after every push to `main` specifically to close this gap — see "CI/CD" below. Don't treat `prisma-migrate.yml` passing as "the migration shipped."

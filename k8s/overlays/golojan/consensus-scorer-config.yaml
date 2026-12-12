@@ -1,0 +1,14 @@
+# base/consensus-scorer-deployment.yaml predates this repo and names its
+# ConfigMap with a literal hash suffix instead of a kustomize generator. On
+# the old cluster that object was created by hand; here it is declared so a
+# fresh cluster can start the scorer. Values copied from the old cluster.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: consensus-scorer-config-tbf45h27gg
+data:
+  consensus_stream: consensus-jobs
+  consumer_group: consensus-scorers
+  min_quorum: "1"
+  redis_host: redis
+  redis_port: "6379"
