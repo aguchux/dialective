@@ -4681,44 +4681,9 @@ export const dialectivaApi = createApi({
       query: (id) => ({ url: `/domain-conversations/admin/prompts/${id}`, method: 'DELETE' }),
       invalidatesTags: ['DomainPrompts'],
     }),
-    requestDepositOtp: builder.mutation<
-      { otpRequestId: string; expiresInSeconds: number },
-      { usdAmount: number; currency: 'USDC' | 'USDT' }
-    >({
-      query: (body) => ({ url: '/wallet/deposits/otp', method: 'POST', body }),
-    }),
-    createTokenDeposit: builder.mutation<
-      { depositId: string; hostedCheckoutUrl: string },
-      { usdAmount: number; currency: 'USDC' | 'USDT'; otpRequestId: string; code: string }
-    >({
-      query: (body) => ({ url: '/wallet/deposits', method: 'POST', body }),
-    }),
-    requestFlutterwaveDepositOtp: builder.mutation<
-      { otpRequestId: string; expiresInSeconds: number },
-      { usdAmount: number; currency: string }
-    >({
-      query: (body) => ({ url: '/wallet/deposits/flutterwave/otp', method: 'POST', body }),
-    }),
-    createFlutterwaveDeposit: builder.mutation<
-      | { depositId: string; hostedCheckoutUrl: string }
-      | {
-          depositId: string;
-          virtualAccount: { accountNumber: string; bankName: string; note: string | null };
-        }
-      | { depositId: string; redirectUrl: string | null },
-      {
-        usdAmount: number;
-        currency: string;
-        country: string;
-        method?: 'bank_transfer' | 'mobile_money';
-        mobileMoneyNetwork?: string;
-        mobileMoneyNumber?: string;
-        otpRequestId: string;
-        code: string;
-      }
-    >({
-      query: (body) => ({ url: '/wallet/deposits/flutterwave', method: 'POST', body }),
-    }),
+    // Wallet funding was retired 2026-12-13 (the api answers 410). Only the
+    // verify/check-status calls stay, for the callback page of a payment
+    // started before then.
     verifyFlutterwaveDeposit: builder.query<
       { depositId: string; status: string; credited: boolean },
       string
@@ -7197,10 +7162,6 @@ export const {
   useUpdateDomainPromptAdminMutation,
   useSetDomainPromptDisabledAdminMutation,
   useDeleteDomainPromptAdminMutation,
-  useRequestDepositOtpMutation,
-  useCreateTokenDepositMutation,
-  useRequestFlutterwaveDepositOtpMutation,
-  useCreateFlutterwaveDepositMutation,
   useLazyVerifyFlutterwaveDepositQuery,
   useCheckFlutterwaveDepositStatusMutation,
   useGetWithdrawalMinAmountQuery,

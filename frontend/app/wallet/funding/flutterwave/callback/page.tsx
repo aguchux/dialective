@@ -53,8 +53,8 @@ function FlutterwaveFundingCallbackContent() {
   return (
     <AuthPage>
       <AuthPanel>
-        <Breadcrumbs items={[{ label: 'Fund DL' }]} />
-        <h1 className="text-center text-[1.75rem] leading-tight">Fund DL</h1>
+        <Breadcrumbs items={[{ label: 'Payment status' }]} />
+        <h1 className="text-center text-[1.75rem] leading-tight">Payment status</h1>
         {status === 'pending' && <Notice>Confirming your payment...</Notice>}
         {status === 'success' && (
           <Notice>Payment confirmed. Your DL balance has been updated.</Notice>

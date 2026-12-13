@@ -30,7 +30,6 @@ import {
   MessagesSquare,
   Mic2,
   Phone,
-  Plus,
   Play,
   RefreshCw,
   Search,
@@ -49,7 +48,6 @@ import { BrandLogo } from '@/components/BrandLogo';
 import {
   CryptoPairIcon,
   PaymentBrandIcon,
-  brandForMobileNetwork,
   brandForPayoutAccount,
   type PaymentBrand,
 } from '@/components/payments/PaymentBrandIcon';
@@ -126,11 +124,6 @@ import {
   useGetKycStatusQuery,
   useCreateKycSessionMutation,
   useCancelMyKycMutation,
-  useRequestDepositOtpMutation,
-  useCreateTokenDepositMutation,
-  useRequestFlutterwaveDepositOtpMutation,
-  useCreateFlutterwaveDepositMutation,
-  useCheckFlutterwaveDepositStatusMutation,
   useGetWithdrawalMinAmountQuery,
   useRequestWithdrawalOtpMutation,
   useCreateWithdrawalMutation,
@@ -494,8 +487,6 @@ export function TrainerDashboard({ forcedView }: { forcedView?: DashboardView } 
           onOpenChange={setLowBalanceOpen}
           open={lowBalanceOpen}
           taskTokenCost={data?.taskTokenCost ?? '0'}
-          tokenUsdRate={data?.tokenUsdRate}
-          localCurrency={data?.localCurrency}
         />
         <RequiredCoursesDialog
           courses={midSessionRequiredCourses ?? incompleteRequiredCourses ?? []}
@@ -525,22 +516,20 @@ function LowBalanceDialog({
   open,
   onOpenChange,
   taskTokenCost,
-  tokenUsdRate,
-  localCurrency,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   taskTokenCost: string;
-  tokenUsdRate?: number;
-  localCurrency?: LocalCurrency | null;
 }) {
   return (
     <Dialog onOpenChange={onOpenChange} open={open}>
       <DialogContent
-        title="Fund your account to continue"
+        title="Not enough DL for this task"
         description={`Starting a task holds ${formatTokens(taskTokenCost)} DL from your balance until it's scored. You don't have enough available DL to cover that right now.`}
       >
-        <FundTokensDialog tokenUsdRate={tokenUsdRate} localCurrency={localCurrency} />
+        <p className="text-sm text-muted">
+          Try another task, or come back when you have earned more DL.
+        </p>
       </DialogContent>
     </Dialog>
   );
@@ -1035,7 +1024,6 @@ function HomeView({ data, refreshing }: { data: TrainerDashboardSummary; refresh
             tokenUsdRate={data.tokenUsdRate}
             localCurrency={data.localCurrency}
           />
-          <FundTokensDialog tokenUsdRate={data.tokenUsdRate} localCurrency={data.localCurrency} />
         </div>
       </div>
       <section className="grid gap-3 sm:grid-cols-4" aria-label="DL balance">
@@ -1134,10 +1122,6 @@ function TokensView({
             completedTasksForWithdrawal={summary.completedTasksForWithdrawal}
             minWalletBalanceTokens={summary.minWalletBalanceTokens}
             withdrawableBalanceTokens={summary.withdrawableBalanceTokens}
-            tokenUsdRate={summary.tokenUsdRate}
-            localCurrency={summary.localCurrency}
-          />
-          <FundTokensDialog
             tokenUsdRate={summary.tokenUsdRate}
             localCurrency={summary.localCurrency}
           />
@@ -1392,7 +1376,6 @@ function EarningsView({
             tokenUsdRate={data.tokenUsdRate}
             localCurrency={data.localCurrency}
           />
-          <FundTokensDialog tokenUsdRate={data.tokenUsdRate} localCurrency={data.localCurrency} />
         </div>
       </div>
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Earnings summary">
@@ -4502,456 +4485,6 @@ function ScoresView() {
         ) : null}
       </section>
     </div>
-  );
-}
-
-const FLUTTERWAVE_FUNDING_COUNTRIES: { code: string; currency: string; label: string }[] = [
-  { code: 'NG', currency: 'NGN', label: 'Nigeria (NGN)' },
-  { code: 'GH', currency: 'GHS', label: 'Ghana (GHS)' },
-  { code: 'KE', currency: 'KES', label: 'Kenya (KES)' },
-  { code: 'UG', currency: 'UGX', label: 'Uganda (UGX)' },
-  { code: 'ZA', currency: 'ZAR', label: 'South Africa (ZAR)' },
-  { code: 'TZ', currency: 'TZS', label: 'Tanzania (TZS)' },
-];
-
-const MOBILE_MONEY_NETWORKS = ['MTN', 'AIRTEL', 'VODAFONE', 'TIGO'];
-
-function FundTokensDialog({
-  tokenUsdRate,
-  localCurrency,
-}: {
-  tokenUsdRate?: number;
-  localCurrency?: LocalCurrency | null;
-}) {
-  const router = useRouter();
-  const [method, setMethod] = useState<'crypto' | 'fiat'>('crypto');
-  const [fiatMethod, setFiatMethod] = useState<'bank_transfer' | 'mobile_money'>('bank_transfer');
-  const [amount, setAmount] = useState('100');
-  const [currency, setCurrency] = useState<'USDC' | 'USDT'>('USDT');
-  const [countryCode, setCountryCode] = useState(FLUTTERWAVE_FUNDING_COUNTRIES[0].code);
-  const [mobileMoneyNetwork, setMobileMoneyNetwork] = useState(MOBILE_MONEY_NETWORKS[0]);
-  const [mobileMoneyNumber, setMobileMoneyNumber] = useState('');
-  const [message, setMessage] = useState<string | null>(null);
-  const [otpRequestId, setOtpRequestId] = useState<string | null>(null);
-  const [code, setCode] = useState('');
-  const [virtualAccount, setVirtualAccount] = useState<{
-    depositId: string;
-    accountNumber: string;
-    bankName: string;
-    note: string | null;
-  } | null>(null);
-  const [checkStatusMessage, setCheckStatusMessage] = useState<string | null>(null);
-  const [requestOtp, { isLoading: isRequestingOtp }] = useRequestDepositOtpMutation();
-  const [createDeposit, { isLoading: isCreating }] = useCreateTokenDepositMutation();
-  const [requestFlutterwaveOtp, { isLoading: isRequestingFlutterwaveOtp }] =
-    useRequestFlutterwaveDepositOtpMutation();
-  const [createFlutterwaveDeposit, { isLoading: isCreatingFlutterwave }] =
-    useCreateFlutterwaveDepositMutation();
-  const [checkFlutterwaveDepositStatus, { isLoading: isCheckingStatus }] =
-    useCheckFlutterwaveDepositStatusMutation();
-  const { data: publicSettings } = useGetPublicClientSettingsQuery();
-  const isV4Enabled = publicSettings?.isFlutterwaveV4Enabled ?? false;
-
-  const selectedCountry =
-    FLUTTERWAVE_FUNDING_COUNTRIES.find((c) => c.code === countryCode) ??
-    FLUTTERWAVE_FUNDING_COUNTRIES[0];
-
-  // The trainer types the DL amount they want to receive; the USD amount
-  // actually sent to checkout (crypto or Flutterwave) is derived from the
-  // live token/USD rate, same as WithdrawTokensDialog derives its USD
-  // estimate from tokenAmount -- funding just runs that conversion in the
-  // opposite direction since the backend's deposit endpoints take usdAmount.
-  const tokenAmount = Number(amount) || 0;
-  const usdAmount = tokenUsdRate ? tokenAmount * tokenUsdRate : 0;
-  const localAmount = localCurrency ? usdAmount * Number(localCurrency.usdExchangeRate) : null;
-
-  async function submitAmount(event: FormEvent) {
-    event.preventDefault();
-    setMessage(null);
-    try {
-      if (method === 'crypto') {
-        const result = await requestOtp({ usdAmount, currency }).unwrap();
-        setOtpRequestId(result.otpRequestId);
-      } else {
-        const result = await requestFlutterwaveOtp({
-          usdAmount,
-          currency: selectedCountry.currency,
-        }).unwrap();
-        setOtpRequestId(result.otpRequestId);
-      }
-    } catch (error) {
-      setMessage(normalizeErrorMessage(error, 'Could not send a confirmation code.'));
-    }
-  }
-
-  async function submitCode(event: FormEvent) {
-    event.preventDefault();
-    if (!otpRequestId) return;
-    setMessage(null);
-    try {
-      if (method === 'crypto') {
-        const result = await createDeposit({
-          usdAmount,
-          currency,
-          otpRequestId,
-          code,
-        }).unwrap();
-        window.location.assign(result.hostedCheckoutUrl);
-        return;
-      }
-      const result = await createFlutterwaveDeposit({
-        usdAmount,
-        currency: selectedCountry.currency,
-        country: selectedCountry.code,
-        ...(isV4Enabled
-          ? {
-              method: fiatMethod,
-              ...(fiatMethod === 'mobile_money' ? { mobileMoneyNetwork, mobileMoneyNumber } : {}),
-            }
-          : {}),
-        otpRequestId,
-        code,
-      }).unwrap();
-      if ('hostedCheckoutUrl' in result) {
-        window.location.assign(result.hostedCheckoutUrl);
-      } else if ('redirectUrl' in result) {
-        if (result.redirectUrl) window.location.assign(result.redirectUrl);
-        else setMessage('Could not get a checkout link for this mobile money charge.');
-      } else {
-        setVirtualAccount({ depositId: result.depositId, ...result.virtualAccount });
-      }
-    } catch (error) {
-      setMessage(normalizeErrorMessage(error, 'Could not start DL funding.'));
-    }
-  }
-
-  async function checkStatus() {
-    if (!virtualAccount) return;
-    setCheckStatusMessage(null);
-    try {
-      const result = await checkFlutterwaveDepositStatus(virtualAccount.depositId).unwrap();
-      if (result.credited) {
-        setCheckStatusMessage('Payment received -- your DL balance has been credited.');
-      } else {
-        setCheckStatusMessage(
-          "We haven't received your transfer yet. It can take a few minutes -- check again shortly.",
-        );
-      }
-    } catch (error) {
-      setCheckStatusMessage(normalizeErrorMessage(error, 'Could not check payment status.'));
-    }
-  }
-
-  function reset() {
-    setOtpRequestId(null);
-    setVirtualAccount(null);
-    setCheckStatusMessage(null);
-    setCode('');
-    setMessage(null);
-  }
-
-  const isRequestingCode = method === 'crypto' ? isRequestingOtp : isRequestingFlutterwaveOtp;
-  const isOpeningCheckout = method === 'crypto' ? isCreating : isCreatingFlutterwave;
-  const fundButtonClassName =
-    'mt-0.5 inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-accent px-3 text-sm font-extrabold text-white hover:bg-accent-dark md:px-4';
-  // Same P2P-transition redirect as WithdrawTokensDialog, reusing the same
-  // withdrawalsEnabled flag -- there's no separate "funding disabled" flag,
-  // and this trigger point pairs with Withdraw's (both push a trainer
-  // toward the market instead of the platform's own funding rails).
-  const withdrawalsGloballyDisabled = publicSettings?.withdrawalsEnabled === false;
-
-  if (withdrawalsGloballyDisabled) {
-    return (
-      <button
-        className={fundButtonClassName}
-        onClick={() => router.push('/dashboard/markets?create=buy')}
-        type="button"
-      >
-        <Plus className="size-4" aria-hidden="true" />{' '}
-        <span className="hidden sm:inline">Fund DL</span>
-        <span className="sm:hidden">Fund</span>
-      </button>
-    );
-  }
-
-  return (
-    <Dialog onOpenChange={(open) => !open && reset()}>
-      <DialogTrigger asChild>
-        <button className={fundButtonClassName} type="button">
-          <Plus className="size-4" aria-hidden="true" />{' '}
-          <span className="hidden sm:inline">Fund DL</span>
-          <span className="sm:hidden">Fund</span>
-        </button>
-      </DialogTrigger>
-      {virtualAccount ? (
-        <DialogContent
-          title="Transfer to this account"
-          description="Send the exact amount to the account below -- your DL balance is credited automatically once the transfer arrives."
-        >
-          <div className="grid gap-4">
-            <div className="grid gap-1 rounded-lg border border-line bg-surface p-4">
-              <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-muted">
-                <PaymentBrandIcon brand="flutterwave" decorative size={14} />
-                Bank · via Flutterwave
-              </span>
-              <span className="font-extrabold text-ink">{virtualAccount.bankName}</span>
-              <span className="mt-2 text-xs font-bold uppercase tracking-wide text-muted">
-                Account number
-              </span>
-              <span className="text-lg font-black tracking-wide text-ink">
-                {virtualAccount.accountNumber}
-              </span>
-              {virtualAccount.note && (
-                <p className="mt-2 text-sm text-muted">{virtualAccount.note}</p>
-              )}
-            </div>
-            {checkStatusMessage && (
-              <p className="rounded-lg bg-surface-muted px-3 py-2 text-sm font-bold text-ink">
-                {checkStatusMessage}
-              </p>
-            )}
-            <ActionButton
-              className="min-h-11 rounded-lg bg-accent px-4 font-extrabold text-white hover:bg-accent-dark"
-              onClick={() => void checkStatus()}
-              pending={isCheckingStatus}
-              pendingLabel="Checking"
-              type="button"
-            >
-              I've sent the transfer -- check status
-            </ActionButton>
-          </div>
-        </DialogContent>
-      ) : otpRequestId ? (
-        <DialogContent
-          title="Enter your code"
-          description="We emailed a 6-digit code to confirm this purchase."
-        >
-          <form className="grid gap-4" onSubmit={submitCode}>
-            <input
-              autoFocus
-              className="min-h-11 rounded-lg border border-line bg-surface px-3 text-center text-lg font-bold tracking-[0.3em] text-ink outline-none focus:border-accent"
-              inputMode="numeric"
-              maxLength={6}
-              onChange={(event) => setCode(event.target.value.replace(/\D/g, ''))}
-              placeholder="000000"
-              required
-              value={code}
-            />
-            {message && (
-              <p className="rounded-lg bg-red-50 px-3 py-2 text-sm font-bold text-danger dark:bg-red-950">
-                {message}
-              </p>
-            )}
-            <ActionButton
-              className="min-h-11 rounded-lg bg-accent px-4 font-extrabold text-white hover:bg-accent-dark"
-              disabled={code.length !== 6}
-              pending={isOpeningCheckout}
-              pendingLabel="Opening checkout"
-              type="submit"
-            >
-              <PaymentBrandIcon
-                brand={method === 'crypto' ? 'nowpayments' : 'flutterwave'}
-                className="rounded-[22%] bg-white"
-                decorative
-                size={20}
-              />
-              Continue to {method === 'crypto' ? 'NOWPayments' : 'Flutterwave'}{' '}
-              <ArrowUpRight className="size-4" aria-hidden="true" />
-            </ActionButton>
-          </form>
-        </DialogContent>
-      ) : (
-        <DialogContent
-          title="Fund DL"
-          description="Continue to secure checkout for your chosen payment method."
-        >
-          <form className="grid gap-4" onSubmit={submitAmount}>
-            <fieldset className="grid gap-2">
-              <legend className="mb-1 text-sm font-bold">Payment method</legend>
-              <div className="grid grid-cols-2 gap-2">
-                {(
-                  [
-                    { value: 'crypto', label: 'Stablecoin', brand: 'usdt' },
-                    { value: 'fiat', label: 'Bank / Mobile Money', brand: 'bank' },
-                  ] satisfies { value: 'crypto' | 'fiat'; label: string; brand: PaymentBrand }[]
-                ).map((option) => (
-                  <label
-                    className={`flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border px-2 text-center font-extrabold ${method === option.value ? 'border-accent bg-accent-soft text-accent' : 'border-line'}`}
-                    key={option.value}
-                  >
-                    <input
-                      className="sr-only"
-                      checked={method === option.value}
-                      name="method"
-                      onChange={() => setMethod(option.value)}
-                      type="radio"
-                    />
-                    <PaymentBrandIcon brand={option.brand} decorative size={20} />
-                    {option.label}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-            <label className="grid gap-1.5 text-sm font-bold">
-              Amount in DL
-              <input
-                className="min-h-11 rounded-lg border border-line bg-surface px-3 text-ink outline-none focus:border-accent"
-                min="0.00000001"
-                onChange={(event) => setAmount(event.target.value)}
-                required
-                step="any"
-                type="number"
-                value={amount}
-              />
-              {tokenAmount > 0 && (
-                <span className="text-xs font-semibold text-muted">
-                  ≈ {formatUsd(usdAmount)}
-                  {method === 'fiat' &&
-                    localCurrency &&
-                    localAmount !== null &&
-                    ` · ≈ ${formatLocalCurrency(localAmount, localCurrency.code)}`}
-                </span>
-              )}
-            </label>
-            {method === 'crypto' ? (
-              <fieldset className="grid gap-2">
-                <legend className="mb-1 text-sm font-bold">Payment currency</legend>
-                <div className="grid grid-cols-2 gap-2">
-                  {(['USDT', 'USDC'] as const).map((option) => (
-                    <label
-                      className={`flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border font-extrabold ${currency === option ? 'border-accent bg-accent-soft text-accent' : 'border-line'}`}
-                      key={option}
-                    >
-                      <input
-                        className="sr-only"
-                        checked={currency === option}
-                        name="currency"
-                        onChange={() => setCurrency(option)}
-                        type="radio"
-                      />
-                      <PaymentBrandIcon
-                        brand={option === 'USDT' ? 'usdt' : 'usdc'}
-                        decorative
-                        size={20}
-                      />
-                      {option}
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
-            ) : (
-              <>
-                <label className="grid gap-1.5 text-sm font-bold">
-                  Country
-                  <select
-                    className="min-h-11 rounded-lg border border-line bg-surface px-3 text-ink outline-none focus:border-accent"
-                    onChange={(event) => setCountryCode(event.target.value)}
-                    value={countryCode}
-                  >
-                    {FLUTTERWAVE_FUNDING_COUNTRIES.map((option) => (
-                      <option key={option.code} value={option.code}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                {isV4Enabled && (
-                  <>
-                    <fieldset className="grid gap-2">
-                      <legend className="mb-1 text-sm font-bold">Fiat method</legend>
-                      <div className="grid grid-cols-2 gap-2">
-                        {(
-                          [
-                            { value: 'bank_transfer', label: 'Bank transfer', brand: 'bank' },
-                            { value: 'mobile_money', label: 'Mobile money', brand: 'mobile-money' },
-                          ] as const
-                        ).map((option) => (
-                          <label
-                            className={`flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border font-extrabold ${fiatMethod === option.value ? 'border-accent bg-accent-soft text-accent' : 'border-line'}`}
-                            key={option.value}
-                          >
-                            <input
-                              className="sr-only"
-                              checked={fiatMethod === option.value}
-                              name="fiatMethod"
-                              onChange={() => setFiatMethod(option.value)}
-                              type="radio"
-                            />
-                            <PaymentBrandIcon brand={option.brand} decorative size={20} />
-                            {option.label}
-                          </label>
-                        ))}
-                      </div>
-                    </fieldset>
-                    {fiatMethod === 'mobile_money' && (
-                      <>
-                        <div
-                          aria-label="Network"
-                          className="grid gap-1.5 text-sm font-bold"
-                          role="group"
-                        >
-                          Network
-                          <div className="grid grid-cols-2 gap-2">
-                            {MOBILE_MONEY_NETWORKS.map((network) => (
-                              <button
-                                aria-pressed={mobileMoneyNetwork === network}
-                                className={`flex min-h-11 items-center justify-center gap-2 rounded-lg border px-2 font-extrabold ${mobileMoneyNetwork === network ? 'border-accent bg-accent-soft text-accent' : 'border-line'}`}
-                                key={network}
-                                onClick={() => setMobileMoneyNetwork(network)}
-                                type="button"
-                              >
-                                <PaymentBrandIcon
-                                  brand={brandForMobileNetwork(network)}
-                                  decorative
-                                  size={20}
-                                />
-                                {network}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                        <label className="grid gap-1.5 text-sm font-bold">
-                          Phone number
-                          <input
-                            className="min-h-11 rounded-lg border border-line bg-surface px-3 text-ink outline-none focus:border-accent"
-                            onChange={(event) => setMobileMoneyNumber(event.target.value.trim())}
-                            required
-                            type="tel"
-                            value={mobileMoneyNumber}
-                          />
-                        </label>
-                      </>
-                    )}
-                  </>
-                )}
-              </>
-            )}
-            {message && (
-              <p className="rounded-lg bg-red-50 px-3 py-2 text-sm font-bold text-danger dark:bg-red-950">
-                {message}
-              </p>
-            )}
-            <p className="flex items-center gap-2 text-xs font-semibold text-muted">
-              <PaymentBrandIcon
-                brand={method === 'crypto' ? 'nowpayments' : 'flutterwave'}
-                decorative
-                size={18}
-              />
-              Secure checkout by {method === 'crypto' ? 'NOWPayments' : 'Flutterwave'}
-            </p>
-            <ActionButton
-              className="min-h-11 rounded-lg bg-accent px-4 font-extrabold text-white hover:bg-accent-dark disabled:cursor-not-allowed disabled:opacity-60"
-              disabled={usdAmount <= 0}
-              pending={isRequestingCode}
-              pendingLabel="Sending code"
-              type="submit"
-            >
-              Send confirmation code
-            </ActionButton>
-          </form>
-        </DialogContent>
-      )}
-    </Dialog>
   );
 }
 

@@ -29,8 +29,8 @@ const principles = [
 const howItWorks = [
   {
     step: '01',
-    title: 'Fund your account',
-    body: 'Trainers top up their wallet with DL, which pay for the AI-assisted tools used to generate, transcribe, and analyze prompts during training.',
+    title: 'Create your account',
+    body: 'Sign up, verify your phone, and choose the dialect you speak fluently. There is nothing to buy.',
   },
   {
     step: '02',
@@ -40,12 +40,12 @@ const howItWorks = [
   {
     step: '03',
     title: 'Get scored and paid',
-    body: 'Submissions are quality-scored and paid out from the pool funded by data subscribers, covering your DL spend and putting you in profit.',
+    body: 'Submissions are quality-scored, and accepted work earns DL, paid from the pool funded by data subscribers.',
   },
   {
     step: '04',
-    title: 'Refer, resell, or cash out',
-    body: 'Earn admin-configured referral bonuses from confirmed DL funding and eligible scored training payouts from people you invite.',
+    title: 'Refer and cash out',
+    body: 'Withdraw your DL to a bank, mobile-money, or stablecoin account, and earn referral bonuses on eligible scored training payouts from people you invite.',
   },
 ];
 

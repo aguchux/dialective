@@ -50,9 +50,8 @@ export default function PrivacyPage() {
               </li>
               <li>
                 <span className="font-bold text-[#050505]">Wallet and transaction data</span> — your
-                DL balance and a ledger of earnings, deposits, withdrawals, and referral bonuses.
-                Deposits are handled by our payment processors (see section 4); card details are
-                entered with the processor, and we do not collect or store them.
+                DL balance and a ledger of earnings, withdrawals, and referral bonuses, including
+                any deposits made before adding funds was retired on December 13, 2026.
               </li>
               <li>
                 <span className="font-bold text-[#050505]">Payout accounts</span> — the details of
@@ -88,7 +87,7 @@ export default function PrivacyPage() {
             <ul className="ml-5 list-disc grid gap-1.5">
               <li>Create and secure your account, and verify your email.</li>
               <li>Build and license voice and dialect datasets from trainer submissions.</li>
-              <li>Process wallet deposits and withdrawals and calculate referral bonuses.</li>
+              <li>Process withdrawals and calculate referral bonuses.</li>
               <li>Verify your identity and phone number before payouts.</li>
               <li>
                 Send transactional emails — password resets, email verification, and magic-link
@@ -105,10 +104,10 @@ export default function PrivacyPage() {
             <ul className="ml-5 list-disc grid gap-1.5">
               <li>
                 <span className="font-bold text-[#050505]">Payment and payout processors</span> —
-                NOWPayments (stablecoin deposits), Flutterwave (card, bank, and mobile-money
-                deposits and payouts), and Stripe (payouts to accounts connected through Stripe), to
-                process the payments you make or receive. They handle the payment itself; we never
-                see your card details or private keys.
+                Flutterwave (bank and mobile-money payouts), Stripe (payouts to accounts connected
+                through Stripe), and NOWPayments (stablecoin deposits made before adding funds was
+                retired), to process the payments you receive. They handle the payment itself; we
+                never see your private keys.
               </li>
               <li>
                 <span className="font-bold text-[#050505]">Messaging providers</span> — SMS and

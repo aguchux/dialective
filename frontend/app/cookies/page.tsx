@@ -8,7 +8,7 @@ export const metadata = {
   description: 'What cookies and local storage Dialect Library uses, and why.',
 };
 
-const LAST_UPDATED = 'September 16, 2026';
+const LAST_UPDATED = 'December 13, 2026';
 
 export default function CookiesPage() {
   return (
@@ -81,9 +81,7 @@ export default function CookiesPage() {
               >
                 Google&apos;s own privacy policy
               </a>
-              . Our payment processor, NOWPayments, may also set its own cookies on its own hosted
-              checkout page during a deposit — that page is operated by NOWPayments, not Dialect
-              Library, and is covered by NOWPayments&apos; own privacy and cookie practices.
+              .
             </p>
           </section>
 

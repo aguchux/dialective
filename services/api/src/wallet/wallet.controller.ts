@@ -17,6 +17,7 @@ import {
   UnprocessableEntityException,
   UnauthorizedException,
   UseGuards,
+  GoneException,
 } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import type { Request, Response } from 'express';
@@ -56,12 +57,8 @@ import type { StablecoinNetwork } from './stablecoin-networks';
 import { FlutterwaveService } from './flutterwave.service';
 import { FlutterwaveV4Service, RecipientCountry } from './flutterwave-v4.service';
 import { StripeConnectService } from './stripe-connect.service';
-import { CreateDepositDto } from './dto/create-deposit.dto';
-import { CreateFlutterwaveDepositDto } from './dto/create-flutterwave-deposit.dto';
-import { RequestFlutterwaveDepositOtpDto } from './dto/request-flutterwave-deposit-otp.dto';
 import { CreateWithdrawalDto } from './dto/create-withdrawal.dto';
 import { RequestWithdrawalOtpDto } from './dto/request-withdrawal-otp.dto';
-import { RequestDepositOtpDto } from './dto/request-deposit-otp.dto';
 import { ResolveWithdrawalDto } from './dto/resolve-withdrawal.dto';
 import { SubmitWithdrawalPayoutDto } from './dto/submit-withdrawal-payout.dto';
 import { VerifyWithdrawalPayoutDto } from './dto/verify-withdrawal-payout.dto';
@@ -93,11 +90,10 @@ import { renderTrainerReportPdf } from './trainer-report-pdf.util';
 import { renderProofAccountPdf } from './proof-account-pdf.util';
 import { CreateReferralInviteDto } from './dto/create-referral-invite.dto';
 import { ListReferralInvitationsDto } from './dto/list-referral-invitations.dto';
-import { tokensToUsdt, usdToTokens } from './token-rate.util';
+import { tokensToUsdt } from './token-rate.util';
 import { tokensToLocalCurrency } from './currency-rate.util';
 import {
   withdrawalContextHash,
-  depositContextHash,
   adminActionContextHash,
   fiatWithdrawalContextHash,
 } from './otp-context.util';
@@ -169,6 +165,19 @@ function paginateInMemory<T>(rows: T[], page: number, pageSize: number, total: n
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const start = (page - 1) * pageSize;
   return { items: rows.slice(start, start + pageSize), page, pageSize, total, totalPages };
+}
+
+/**
+ * Wallet funding (NOWPayments and Flutterwave deposits) was retired on
+ * 2026-12-13: users no longer add funds, the platform only pays out. The
+ * four routes that start a deposit refuse with 410 Gone. Webhooks, verify and
+ * check-status stay, so a payment already started before the retirement is
+ * still credited.
+ */
+function rejectRetiredFunding(): never {
+  throw new GoneException(
+    'Adding funds has been retired. Dialect Library now only pays out what you earn.',
+  );
 }
 
 /**
@@ -1068,302 +1077,29 @@ export class WalletController {
   @Post('wallet/deposits/otp')
   @UseGuards(JwtAuthGuard, UserThrottlerGuard)
   @Throttle({ default: { limit: 10, ttl: 60 * 60 * 1000 } })
-  async requestDepositOtp(@Req() req: AuthenticatedRequest, @Body() body: RequestDepositOtpDto) {
-    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: req.user.sub } });
-    const contextHash = depositContextHash({ usdAmount: body.usdAmount, currency: body.currency });
-    const { destination, channel } = await resolveOtpDestination(user, this.platformSettings);
-    return this.otp.issueForUser(
-      req.user.sub,
-      OtpPurpose.DEPOSIT,
-      destination,
-      contextHash,
-      channel,
-    );
+  requestDepositOtp(): never {
+    rejectRetiredFunding();
   }
 
   @Post('wallet/deposits')
   @UseGuards(JwtAuthGuard, UserThrottlerGuard)
   @Throttle({ default: { limit: 20, ttl: 60 * 60 * 1000 } })
-  async createDeposit(@Req() req: AuthenticatedRequest, @Body() body: CreateDepositDto) {
-    await this.otp.verify({
-      otpRequestId: body.otpRequestId,
-      userId: req.user.sub,
-      purpose: OtpPurpose.DEPOSIT,
-      code: body.code,
-      contextHash: depositContextHash({ usdAmount: body.usdAmount, currency: body.currency }),
-    });
-
-    const wallet = await this.getOrCreateWallet(req.user.sub);
-    const rate = await this.getCurrentTokenUsdRate();
-    const tokenAmount = usdToTokens(body.usdAmount, rate);
-
-    const deposit = await this.prisma.deposit.create({
-      data: {
-        walletId: wallet.id,
-        provider: 'nowpayments',
-        providerChargeId: `pending-${randomUUID()}`, // replaced once NOWPayments returns a real invoice id
-        currency: body.currency,
-        usdAmount: body.usdAmount,
-        tokenAmount,
-        status: 'pending',
-      },
-    });
-
-    const apiBaseUrl = process.env.API_PUBLIC_BASE_URL ?? 'https://api.dialectlibrary.com';
-    const ipnCallbackUrl = new URL('/api/v1/wallet/webhooks/nowpayments', apiBaseUrl).toString();
-    let invoice;
-    try {
-      invoice = await this.nowPayments.createInvoice({
-        usdAmount: body.usdAmount,
-        payCurrency: body.currency,
-        orderId: deposit.id,
-        orderDescription: `Dialect Library token top-up: ${body.usdAmount} USD -> ${tokenAmount.toFixed(2)} tokens`,
-        ipnCallbackUrl,
-      });
-    } catch (err) {
-      await this.prisma.deposit.update({ where: { id: deposit.id }, data: { status: 'failed' } });
-      throw err;
-    }
-
-    await this.prisma.deposit.update({
-      where: { id: deposit.id },
-      data: { providerChargeId: invoice.invoiceId },
-    });
-
-    return { depositId: deposit.id, hostedCheckoutUrl: invoice.invoiceUrl };
+  createDeposit(): never {
+    rejectRetiredFunding();
   }
 
   @Post('wallet/deposits/flutterwave/otp')
   @UseGuards(JwtAuthGuard, UserThrottlerGuard)
   @Throttle({ default: { limit: 10, ttl: 60 * 60 * 1000 } })
-  async requestFlutterwaveDepositOtp(
-    @Req() req: AuthenticatedRequest,
-    @Body() body: RequestFlutterwaveDepositOtpDto,
-  ) {
-    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: req.user.sub } });
-    // Same context-hash shape as the crypto deposit flow -- usdAmount and
-    // currency are what economically matter, so this reuses
-    // depositContextHash as-is rather than a Flutterwave-specific variant.
-    const contextHash = depositContextHash({ usdAmount: body.usdAmount, currency: body.currency });
-    const { destination, channel } = await resolveOtpDestination(user, this.platformSettings);
-    return this.otp.issueForUser(
-      req.user.sub,
-      OtpPurpose.DEPOSIT,
-      destination,
-      contextHash,
-      channel,
-    );
+  requestFlutterwaveDepositOtp(): never {
+    rejectRetiredFunding();
   }
 
-  /**
-   * Sibling to createDeposit (which stays NOWPayments-only) rather than a
-   * branch inside it -- keeps each provider's request/response shape
-   * independently typed, matching the withdrawal side's
-   * submit-nowpayments/submit-flutterwave sibling pattern. The trainer's
-   * usdAmount stays the accounting-of-record figure (deposit/withdrawal
-   * accounting is USD-denominated throughout this codebase, see
-   * currency-rate.util.ts's doc comment); it is converted to the target
-   * fiat currency only at the point of calling Flutterwave, using
-   * Country.usdExchangeRate, since Flutterwave charges the user in their
-   * local currency.
-   */
   @Post('wallet/deposits/flutterwave')
   @UseGuards(JwtAuthGuard, UserThrottlerGuard)
   @Throttle({ default: { limit: 20, ttl: 60 * 60 * 1000 } })
-  async createFlutterwaveDeposit(
-    @Req() req: AuthenticatedRequest,
-    @Body() body: CreateFlutterwaveDepositDto,
-  ) {
-    if (!(await this.platformSettings.isFlutterwaveFundingEnabled())) {
-      throw new UnprocessableEntityException('Fiat funding is currently disabled');
-    }
-
-    await this.otp.verify({
-      otpRequestId: body.otpRequestId,
-      userId: req.user.sub,
-      purpose: OtpPurpose.DEPOSIT,
-      code: body.code,
-      contextHash: depositContextHash({ usdAmount: body.usdAmount, currency: body.currency }),
-    });
-
-    const allowedCurrencies = await this.platformSettings.getAllowedFlutterwaveCurrencies();
-    if (!allowedCurrencies.includes(body.currency.toUpperCase())) {
-      throw new UnprocessableEntityException(`${body.currency} is not an allowed funding currency`);
-    }
-    const allowedCountries = await this.platformSettings.getAllowedFlutterwaveCountries();
-    if (!allowedCountries.includes(body.country.toUpperCase())) {
-      throw new UnprocessableEntityException(`${body.country} is not an allowed funding country`);
-    }
-
-    const country = await this.prisma.country.findUnique({ where: { code: body.country } });
-    if (!country?.usdExchangeRate) {
-      throw new UnprocessableEntityException(
-        'No exchange rate is available for this country yet -- try again shortly',
-      );
-    }
-
-    const user = await this.prisma.user.findUniqueOrThrow({
-      where: { id: req.user.sub },
-      select: { firstName: true, lastName: true, phoneNumber: true },
-    });
-
-    const wallet = await this.getOrCreateWallet(req.user.sub);
-    const rate = await this.getCurrentTokenUsdRate();
-    const tokenAmount = usdToTokens(body.usdAmount, rate);
-    const localAmount = body.usdAmount * country.usdExchangeRate.toNumber();
-
-    const deposit = await this.prisma.deposit.create({
-      data: {
-        walletId: wallet.id,
-        provider: 'flutterwave',
-        providerChargeId: `pending-${randomUUID()}`, // replaced once we have a real tx_ref
-        currency: body.currency,
-        usdAmount: body.usdAmount,
-        tokenAmount,
-        // Snapshotted so confirmation can check what Flutterwave actually
-        // collected against what we asked for -- see the field's schema
-        // comment and assertFlutterwaveAmountMatches.
-        expectedChargeAmount: localAmount,
-        status: 'pending',
-      },
-    });
-
-    const frontend = process.env.FRONTEND_URL ?? 'https://dialectlibrary.com';
-    const redirectUrl = new URL('/wallet/funding/flutterwave/callback', frontend).toString();
-    const txRef = `deposit-${deposit.id}`;
-
-    if (await this.platformSettings.isFlutterwaveV4Enabled()) {
-      // Query param name Flutterwave itself appends on redirect is not
-      // confirmed for v4's auth_redirect scenario, so the deposit id is
-      // embedded directly in our own redirect_url instead of relying on
-      // any echoed-back reference -- the callback page reads it straight
-      // from its own query string, no guessing required.
-      const v4RedirectUrl = new URL(redirectUrl);
-      v4RedirectUrl.searchParams.set('depositId', deposit.id);
-      v4RedirectUrl.searchParams.set('provider', 'flutterwave-v4');
-      return this.createFlutterwaveV4Deposit({
-        req,
-        body,
-        user,
-        deposit,
-        localAmount,
-        redirectUrl: v4RedirectUrl.toString(),
-        reference: txRef,
-      });
-    }
-
-    let payment;
-    try {
-      payment = await this.flutterwave.createPayment({
-        amount: Number(localAmount.toFixed(2)),
-        currency: body.currency.toUpperCase(),
-        txRef,
-        redirectUrl,
-        customerEmail: req.user.email,
-        customerName: [user.firstName, user.lastName].filter(Boolean).join(' ') || undefined,
-        customerPhone: user.phoneNumber ?? undefined,
-      });
-    } catch (err) {
-      await this.prisma.deposit.update({ where: { id: deposit.id }, data: { status: 'failed' } });
-      throw err;
-    }
-
-    await this.prisma.deposit.update({
-      where: { id: deposit.id },
-      data: { providerChargeId: txRef },
-    });
-
-    return { depositId: deposit.id, hostedCheckoutUrl: payment.link };
-  }
-
-  /**
-   * v4 funding: no hosted-checkout-link, no card. Bank transfer returns a
-   * generated virtual account (frontend shows it inline, trainer transfers
-   * manually, checkFlutterwaveDepositStatus polls); mobile money creates a
-   * payment_method + charge with the auth_redirect scenario, so the trainer
-   * still gets a redirect URL to send them to Flutterwave and land back on
-   * the existing callback page -- see FlutterwaveV4Service's doc comment
-   * for why card isn't an option here.
-   */
-  private async createFlutterwaveV4Deposit(params: {
-    req: AuthenticatedRequest;
-    body: CreateFlutterwaveDepositDto;
-    user: { firstName: string | null; lastName: string | null; phoneNumber: string | null };
-    deposit: { id: string };
-    localAmount: number;
-    redirectUrl: string;
-    reference: string;
-  }) {
-    const { req, body, user, deposit, localAmount, redirectUrl, reference } = params;
-    const currency = body.currency.toUpperCase();
-
-    try {
-      let customerId = (
-        await this.prisma.user.findUniqueOrThrow({
-          where: { id: req.user.sub },
-          select: { flutterwaveCustomerId: true },
-        })
-      ).flutterwaveCustomerId;
-      if (!customerId) {
-        const created = await this.flutterwaveV4.createCustomer({
-          email: req.user.email,
-          firstName: user.firstName ?? undefined,
-          lastName: user.lastName ?? undefined,
-          phoneNumber: user.phoneNumber ?? undefined,
-        });
-        customerId = created.customerId;
-        await this.prisma.user.update({
-          where: { id: req.user.sub },
-          data: { flutterwaveCustomerId: customerId },
-        });
-      }
-
-      if (body.method === 'mobile_money') {
-        if (!body.mobileMoneyNetwork || !body.mobileMoneyNumber) {
-          throw new UnprocessableEntityException(
-            'mobileMoneyNetwork and mobileMoneyNumber are required for a mobile money deposit',
-          );
-        }
-        const charge = await this.flutterwaveV4.createMobileMoneyCharge({
-          customerId,
-          network: body.mobileMoneyNetwork,
-          countryCode: body.country,
-          phoneNumber: body.mobileMoneyNumber,
-          amount: Number(localAmount.toFixed(2)),
-          currency,
-          reference,
-          redirectUrl,
-        });
-        await this.prisma.deposit.update({
-          where: { id: deposit.id },
-          data: { provider: 'flutterwave-v4', providerChargeId: charge.chargeId },
-        });
-        return { depositId: deposit.id, redirectUrl: charge.redirectUrl };
-      }
-
-      const virtualAccount = await this.flutterwaveV4.createVirtualAccount({
-        customerId,
-        amount: Number(localAmount.toFixed(2)),
-        currency,
-        reference,
-        narration: `Dialect Library DL funding ${deposit.id}`,
-      });
-      await this.prisma.deposit.update({
-        where: { id: deposit.id },
-        data: { provider: 'flutterwave-v4', providerChargeId: reference },
-      });
-      return {
-        depositId: deposit.id,
-        virtualAccount: {
-          accountNumber: virtualAccount.accountNumber,
-          bankName: virtualAccount.bankName,
-          note: virtualAccount.note,
-        },
-      };
-    } catch (err) {
-      await this.prisma.deposit.update({ where: { id: deposit.id }, data: { status: 'failed' } });
-      throw err;
-    }
+  createFlutterwaveDeposit(): never {
+    rejectRetiredFunding();
   }
 
   /**

@@ -53,17 +53,17 @@ Dialect Library is a contributor platform for voice recordings and word translat
 ## DL, funding, earnings, and withdrawals
 
 - DL, pronounced "dial", is Dialect Library's internal platform unit. It is not a cryptocurrency, security, or transferable financial instrument outside the platform.
-- Trainers may fund their wallet using supported USDT or USDC checkout options. A confirmed payment is converted to DL at the configured rate.
-- Depending on enabled payment rails and location, the platform can also offer supported fiat funding or withdrawal flows. A payment is not confirmed until the provider and platform ledger record it.
+- Adding funds was retired on 13 December 2026: trainers can no longer buy, top up, or fund DL on the website or in the app. DL comes only from accepted training work, bonuses, and referrals. If someone asks how to add funds, say it is no longer offered.
+- Withdrawals are the only money flow: trainers withdraw DL to a saved payout account (bank, mobile money, a Stripe-connected account, or a USDT/USDC wallet, depending on location and what is enabled). A withdrawal is not paid until the provider and platform ledger record it.
 - Starting a training task can hold DL until the task is resolved. Training payouts and eligible referral bonuses are recorded in the wallet ledger.
-- [Tokens and wallet activity](https://www.dialectlibrary.com/dashboard?view=tokens) shows available DL, held DL, funding, and ledger activity. [Earnings](https://www.dialectlibrary.com/dashboard?view=earnings) shows credited training and referral earnings. Amounts, rates, and availability are configurable.
+- [Tokens and wallet activity](https://www.dialectlibrary.com/dashboard?view=tokens) shows available DL, held DL, and ledger activity. [Earnings](https://www.dialectlibrary.com/dashboard?view=earnings) shows credited training and referral earnings. Amounts, rates, and availability are configurable.
 - A withdrawal requires the applicable verification, a minimum balance, and a minimum number of completed (settled) training tasks -- a configurable gate that keeps payouts limited to trainers with real, consistent contribution. Trainers can see their own progress toward this minimum on the Dashboard and Tokens views, and get a clear explanation in the Withdraw dialog if not yet eligible, so they know beforehand rather than after a failed attempt. Requests are reviewed before payout; a rejected or failed withdrawal is handled via the platform's ledger workflow, so users should check the request status rather than assume a payment is complete.
 - Fiat withdrawal availability, supported countries, currencies, payout accounts, and payment methods are configurable. The displayed fiat amount is based on the withdrawal's stored conversion snapshot.
 - A trainer manages payout accounts at [Payout accounts](https://www.dialectlibrary.com/dashboard/payout-accounts). Never share bank credentials, card data, private keys, or provider account passwords with the assistant or through support chat.
 
 ## Referrals, distributors, and the P2P market
 
-- Each eligible account has a referral link. Referral funding and training-payout bonuses are optional platform settings, and their rates can change or be disabled.
+- Each eligible account has a referral link. Referral training-payout bonuses are optional platform settings, and their rates can change or be disabled.
 - [Referrals](https://www.dialectlibrary.com/dashboard?view=referrals) contains a trainer's personal invite link, invitation history, and currently displayed bonus information. Shared referral links should be used exactly as generated; eligibility and rewards are checked by the platform.
 - A referral reward is only credited for legitimate qualifying activity. Creating duplicate or fraudulent accounts to earn referral rewards is prohibited.
 - The P2P market is optional and may be disabled. It supports token sell offers and buy requests with an escrow workflow.

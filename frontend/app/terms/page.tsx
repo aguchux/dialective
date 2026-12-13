@@ -78,11 +78,10 @@ export default function TermsPage() {
               cryptocurrency, security, or transferable financial instrument outside the platform.
             </p>
             <p>
-              The Dialect Library mobile apps do not sell DL and offer no way to buy, top up, or
-              fund a wallet. Where we offer wallet funding, it is available only on our website,
-              through our third-party payment processors (such as NOWPayments for stablecoin
-              payments and Flutterwave for card, bank, or mobile-money payments where available),
-              and deposits are converted to DL at a fixed rate once payment is confirmed.
+              Dialect Library does not sell DL. Adding funds to a wallet was retired on December 13,
+              2026: you cannot buy, top up, or fund DL from us on our website or in our mobile apps.
+              You earn DL through accepted training work and the bonuses described in these Terms.
+              Any payment started before that date is still credited once its processor confirms it.
             </p>
             <p>
               You may request a withdrawal of your available DL to a payout account you have saved
