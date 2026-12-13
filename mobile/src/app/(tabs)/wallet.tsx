@@ -7,12 +7,11 @@ import { useAuth } from '@/auth/AuthProvider';
 import { AppHeader } from '@/components/AppHeader';
 import { Line } from '@/components/Metric';
 import { useLauncherClearance } from '@/components/launcher';
-import { Badge, Body, Button, Card, ErrorBanner, Screen } from '@/components/ui';
+import { Badge, Card, ErrorBanner, Screen } from '@/components/ui';
 import { RecentLedger } from '@/features/wallet/RecentLedger';
 import { WithdrawChip } from '@/features/wallet/WithdrawChip';
 import { errorMessage } from '@/lib/errors';
 import { formatDl, formatMoney, humanizeEnum } from '@/lib/format';
-import { openWeb } from '@/lib/links';
 import { useDashboard, usePayoutAccounts, useWalletActivity } from '@/lib/queries';
 import { radius, space, useTheme } from '@/theme';
 
@@ -21,8 +20,9 @@ type IconName = ComponentProps<typeof Ionicons>['name'];
 /**
  * Balances, payout accounts and identity verification. Withdrawals happen
  * here (the Withdraw button on the balance card opens /withdraw; the team
- * pays each one). Top-ups still open the web app, which carries the
- * provider redirects. Markets and P2P are not in the mobile app at all.
+ * pays each one). The app sells nothing: there is no way to buy or top up
+ * DL here, nor any link to one, so neither store sees an in-app purchase.
+ * Markets and P2P are not in the mobile app at all.
  */
 export default function WalletScreen() {
   const t = useTheme();
@@ -116,16 +116,6 @@ export default function WalletScreen() {
           ) : null}
         </Card>
       ) : null}
-
-      <Card>
-        <Text style={[styles.h2, { color: t.ink }]}>Top up</Text>
-        <Body muted>Top-ups open securely on the Dialect Library website.</Body>
-        <Button
-          variant="secondary"
-          label="Top up on the web"
-          onPress={() => void openWeb('/dashboard?view=tokens')}
-        />
-      </Card>
 
       <RecentLedger
         title="Recent activity"

@@ -74,12 +74,15 @@ export default function TermsPage() {
             <h2 className="text-xl font-black text-[#050505]">5. Wallet, DL, and payments</h2>
             <p>
               Trainers earn DL (short for &quot;Dial,&quot; our token unit) for accepted training
-              work, and may also fund a platform wallet through our third-party payment processors,
-              such as NOWPayments for stablecoin payments and Flutterwave for card, bank, or
-              mobile-money payments where available. Deposits are converted to DL at a fixed rate
-              once payment is confirmed. DL is an internal unit of account on Dialect Library and is
-              not a cryptocurrency, security, or transferable financial instrument outside the
-              platform.
+              work. DL is an internal unit of account on Dialect Library and is not a
+              cryptocurrency, security, or transferable financial instrument outside the platform.
+            </p>
+            <p>
+              The Dialect Library mobile apps do not sell DL and offer no way to buy, top up, or
+              fund a wallet. Where we offer wallet funding, it is available only on our website,
+              through our third-party payment processors (such as NOWPayments for stablecoin
+              payments and Flutterwave for card, bank, or mobile-money payments where available),
+              and deposits are converted to DL at a fixed rate once payment is confirmed.
             </p>
             <p>
               You may request a withdrawal of your available DL to a payout account you have saved

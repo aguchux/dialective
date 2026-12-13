@@ -572,8 +572,9 @@ account within 30 days with the admin delete (`AuthService.deleteUser`, which
 also purges recording audio, identity-verification images and licence
 documents from Spaces). The public page `frontend/app/account-deletion/`
 (linked from both store listings) promises exactly this; change the two
-together. Deposits
-open the web app. Withdrawals are native (`withdraw.tsx`: a saved Nigerian bank
+together. The app has
+no funding at all: no deposit or top-up screen and no link to the web's
+deposit pages (App Store / Play payments rules); funding is web-only. Withdrawals are native (`withdraw.tsx`: a saved Nigerian bank
 account, mobile money elsewhere, or a USDT/USDC wallet, via
 `/wallet/withdrawals{,/otp}`), paid by the team, never a P2P sale; markets and
 P2P are not in the app at all. Bank and mobile-money withdrawals are accepted

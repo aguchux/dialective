@@ -56,13 +56,7 @@ export default function TokensScreen() {
           icon="add-circle"
           label="Other credits"
           value={d?.otherCreditsTokens !== undefined ? formatDl(d.otherCreditsTokens, 0) : '—'}
-          sub="top-ups and transfers in"
-        />
-        <Metric
-          icon="cash"
-          label="Funded"
-          value={d?.fundedTokens !== undefined ? formatDl(d.fundedTokens, 0) : '—'}
-          sub="bought with card, crypto or credit"
+          sub="bonuses and transfers in"
         />
         <Metric
           icon="arrow-up-circle"

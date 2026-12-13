@@ -437,16 +437,10 @@ export default function TrainScreen() {
 
       {step === 'balance' ? (
         <EndState
-          title="Top up to keep training"
-          body="Your Dial balance is lower than the cost of a training task. Add Dial on the website, then come back."
+          title="Not enough Dial for this task"
+          body="Your Dial balance is lower than the cost of a training task. Try another task, or come back when you have earned more."
           onClose={() => router.back()}
-        >
-          <Button
-            label="Open wallet"
-            variant="secondary"
-            onPress={() => void openWeb('/dashboard?view=tokens')}
-          />
-        </EndState>
+        />
       ) : null}
 
       {qrac ? (

@@ -30,8 +30,11 @@ apply here too.
   Domain Conversation (`conversation.tsx`) and Dialect Validation
   (`validate.tsx`) mirror `DomainConversationDialog.tsx` and
   `DialectValidationDialog.tsx` the same way.
-- **Deposits stay on the web; withdrawals are native.** Top-ups open through
-  `openWeb()` in `src/lib/links.ts`. Withdrawals were brought into the app by
+- **No funding in the app; withdrawals are native.** The app has no way to
+  buy, top up or fund DL, and no button or link to the web's deposit pages
+  (removed 2026-12-13 for App Store / Play payments rules). A low balance
+  shows a plain "not enough Dial" message. Don't add a deposit screen, a
+  top-up link or an `openWeb()` call to a deposit page. Withdrawals were brought into the app by
   the product owner (2026-12-13): the small Withdraw button on the Home and
   Wallet balance cards opens `withdraw.tsx`, which requests
   `POST /wallet/withdrawals/otp` then `POST /wallet/withdrawals` against a
@@ -48,7 +51,7 @@ apply here too.
   `source: 'app'` (api pins the self-hosted provider and signs the
   `dialectlibrary://verify-identity` return link); the result is polled from
   `GET /kyc/status`. Don't add a
-  native deposit, or a withdrawal path other than `withdraw.tsx`, without a
+  withdrawal path other than `withdraw.tsx`, without a
   dedicated review of the OTP, KYC and ledger flows.
 - **No markets or P2P.** The P2P market and trades are web-only. Don't add a
   screen, ring action or link for them. The one integration the app touches
