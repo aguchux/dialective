@@ -9,11 +9,13 @@ import { AppHeader, Avatar } from '@/components/AppHeader';
 import { useFeedback } from '@/components/feedback';
 import { useLauncherClearance } from '@/components/launcher';
 import { Badge, Body, Button, Card, ErrorBanner, Screen } from '@/components/ui';
+import { needsAttention } from '@/features/licence/licence-rules';
 import { pickAndUploadAvatar, removeAvatar } from '@/features/profile/avatar';
 import { webUrl } from '@/lib/config';
 import { errorMessage } from '@/lib/errors';
 import { humanizeEnum } from '@/lib/format';
 import { openWeb } from '@/lib/links';
+import { useLicenceEnabled, useLicenceReadiness } from '@/lib/queries';
 import { radius, space, useTheme } from '@/theme';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -25,6 +27,15 @@ export default function ProfileScreen() {
   const { user, applyUser, signOut } = useAuth();
   const [photoBusy, setPhotoBusy] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
+  const licenceEnabled = useLicenceEnabled();
+  const licence = useLicenceReadiness(licenceEnabled).data;
+  const licenceSub = !licence
+    ? 'Voice Dataset Contributor Licence'
+    : needsAttention(licence)
+      ? 'Needs updating'
+      : licence.coverage.activeVersion
+        ? `Version ${licence.coverage.activeVersion.version} · in force`
+        : 'Voice Dataset Contributor Licence';
   if (!user) return null;
   const name = [user.firstName, user.lastName].filter(Boolean).join(' ') || user.email;
 
@@ -145,6 +156,9 @@ export default function ProfileScreen() {
           sub={humanizeEnum(user.kycStatus || 'NOT_STARTED')}
           href="/verify-identity"
         />
+        {licenceEnabled ? (
+          <Row icon="document-text" label="Voice licence" sub={licenceSub} href="/licence" />
+        ) : null}
         <Row
           icon="card"
           label="Payout accounts"

@@ -1,7 +1,42 @@
 import { Injectable } from '@nestjs/common';
-import { KycStatus } from '@dialectiva/db';
+import { KycStatus, SubmissionStatus, VdclVersionStatus } from '@dialectiva/db';
 import { PrismaService } from '../../prisma/prisma.service';
 import { VdclCompilationService } from '../compilation/vdcl-compilation.service';
+import {
+  DOMAIN_ELIGIBILITY_SELECT,
+  ELIGIBILITY_SELECT,
+  classify,
+  domainCandidate,
+  wordCandidate,
+} from '../compilation/eligibility';
+import { kindKey } from '../../voice-stream/stream-record-kind.util';
+
+/** Versions that are on their way to ACTIVE; only one can exist at a time. */
+const IN_FLIGHT_STATUSES: VdclVersionStatus[] = [
+  VdclVersionStatus.DRAFT,
+  VdclVersionStatus.PENDING_COMPILATION,
+  VdclVersionStatus.PENDING_REVIEW,
+  VdclVersionStatus.PENDING_COUNTERSIGNATURE,
+];
+
+/**
+ * How far the contributor's ACTIVE licence reaches.
+ *
+ * A signed manifest is frozen, so every eligible recording made after it is
+ * outside the licence until a new version is signed. The app uses this to
+ * keep asking for an update while `uncoveredCount` is above zero.
+ */
+export interface LicenceCoverage {
+  activeVersion: {
+    versionId: string;
+    version: number;
+    countersignedAt: Date | null;
+    recordingCount: number;
+  } | null;
+  inFlightVersion: { versionId: string; version: number; status: VdclVersionStatus } | null;
+  /** Eligible recordings (words and conversations) outside the ACTIVE manifest. */
+  uncoveredCount: number;
+}
 
 /**
  * A readiness requirement the contributor has not met.
@@ -38,6 +73,7 @@ export interface ReadinessResult {
     withdrawnAt: Date | null;
     activeVersionId: string | null;
   } | null;
+  coverage: LicenceCoverage;
 }
 
 /** Below this, a licence is not worth the legal weight of signing one. */
@@ -90,6 +126,7 @@ export class VdclReadinessService {
         inventory: null,
         dialectTags: [],
         existingAgreement: null,
+        coverage: { activeVersion: null, inFlightVersion: null, uncoveredCount: 0 },
       };
     }
 
@@ -171,6 +208,78 @@ export class VdclReadinessService {
       inventory,
       dialectTags: inventory.dialectTags,
       existingAgreement,
+      coverage: await this.coverage(contributorId, existingAgreement),
+    };
+  }
+
+  /**
+   * Counts eligible recordings outside the ACTIVE manifest, by (kind, id) --
+   * the two record tables have independent id spaces. Without an active
+   * version every eligible recording is uncovered.
+   */
+  async coverage(
+    contributorId: string,
+    agreement: { id: string; withdrawnAt: Date | null; activeVersionId: string | null } | null,
+  ): Promise<LicenceCoverage> {
+    const [active, inFlight] = agreement
+      ? await Promise.all([
+          agreement.activeVersionId
+            ? this.prisma.vdclVersion.findFirst({
+                where: { id: agreement.activeVersionId, status: VdclVersionStatus.ACTIVE },
+                select: {
+                  id: true,
+                  version: true,
+                  countersignedAt: true,
+                  manifest: { select: { id: true, recordingCount: true } },
+                },
+              })
+            : null,
+          this.prisma.vdclVersion.findFirst({
+            where: { agreementId: agreement.id, status: { in: IN_FLIGHT_STATUSES } },
+            orderBy: { version: 'desc' },
+            select: { id: true, version: true, status: true },
+          }),
+        ])
+      : [null, null];
+
+    const covered = active?.manifest
+      ? await this.prisma.vdclManifestItem.findMany({
+          where: { manifestId: active.manifest.id },
+          select: { recordKind: true, recordingId: true },
+        })
+      : [];
+    const coveredKeys = new Set(covered.map((row) => kindKey(row.recordKind, row.recordingId)));
+
+    const where = { userId: contributorId, status: { not: SubmissionStatus.PENDING } };
+    const [words, conversations] = await Promise.all([
+      this.prisma.wordRecording.findMany({ where, select: ELIGIBILITY_SELECT }),
+      this.prisma.domainConversationRecording.findMany({
+        where,
+        select: DOMAIN_ELIGIBILITY_SELECT,
+      }),
+    ]);
+
+    let uncoveredCount = 0;
+    for (const candidate of [...words.map(wordCandidate), ...conversations.map(domainCandidate)]) {
+      if (coveredKeys.has(kindKey(candidate.recordKind, candidate.id))) continue;
+      if (classify(candidate, { contributorId }).eligible) uncoveredCount += 1;
+    }
+
+    return {
+      activeVersion: active
+        ? {
+            versionId: active.id,
+            version: active.version,
+            countersignedAt: active.countersignedAt,
+            recordingCount: active.manifest?.recordingCount ?? 0,
+          }
+        : null,
+      inFlightVersion: inFlight
+        ? { versionId: inFlight.id, version: inFlight.version, status: inFlight.status }
+        : null,
+      // A withdrawn licence cannot be updated from the app, so nothing is
+      // "waiting" on the contributor there.
+      uncoveredCount: agreement?.withdrawnAt ? 0 : uncoveredCount,
     };
   }
 }

@@ -86,7 +86,7 @@ export class CompilationTrackerService {
       // tracker sitting at a stage with no explanation anywhere.
       failureReason:
         version.rejectionReason ??
-        (failed ? version.compilationJob?.failureReason ?? null : null),
+        (failed ? (version.compilationJob?.failureReason ?? null) : null),
       estimatedCompletionAt: version.compilationJob?.estimatedCompletionAt ?? null,
       compiledAt: version.manifest?.compiledAt ?? null,
       recordingCount: version.manifest?.recordingCount ?? null,
@@ -153,7 +153,8 @@ export class CompilationTrackerService {
       case VdclVersionStatus.PENDING_COUNTERSIGNATURE:
         return {
           waitingOn: 'dialect_library',
-          nextAction: 'You have signed. Dialect Library countersigns after compliance review.',
+          nextAction:
+            'You have signed. The automatic countersignature did not complete, so Dialect Library will countersign by hand.',
         };
       case VdclVersionStatus.ACTIVE:
         return { waitingOn: 'nobody', nextAction: null };
@@ -164,7 +165,8 @@ export class CompilationTrackerService {
         // strand them in the one state they are able to resolve themselves.
         return {
           waitingOn: 'you',
-          nextAction: 'Dialect Library sent this back. Address the reason below, then create and sign a new version.',
+          nextAction:
+            'Dialect Library sent this back. Address the reason below, then create and sign a new version.',
         };
       case VdclVersionStatus.SUSPENDED:
         return {

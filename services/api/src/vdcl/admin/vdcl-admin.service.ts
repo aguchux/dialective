@@ -22,11 +22,7 @@ import { VdclDocumentsService } from '../documents/vdcl-documents.service';
  * it. Each was previously a single unconfirmed click.
  */
 export type VdclAdminAction =
-  | 'vdcl-suspend'
-  | 'vdcl-reinstate'
-  | 'vdcl-revoke'
-  | 'vdcl-withdraw'
-  | 'vdcl-reissue';
+  'vdcl-suspend' | 'vdcl-reinstate' | 'vdcl-revoke' | 'vdcl-withdraw' | 'vdcl-reissue';
 
 /** What the refusal message says the code is for. */
 const VDCL_ACTION_LABELS: Record<VdclAdminAction, string> = {
@@ -111,9 +107,7 @@ export class VdclAdminService {
         },
         _count: { select: { versions: true } },
       },
-      ...(params.status
-        ? { where: { versions: { some: { status: params.status } } } }
-        : {}),
+      ...(params.status ? { where: { versions: { some: { status: params.status } } } } : {}),
     });
 
     return agreements.map(({ versions, ...agreement }) => ({
@@ -274,14 +268,12 @@ export class VdclAdminService {
    * admin who turns admin OTP off is not locked out of their own licence
    * screen by a code they can no longer receive.
    */
-  private async verifyActionOtp(
-    params: {
-      action: VdclAdminAction;
-      targetId: string;
-      adminUserId: string;
-      step?: VdclStepUp;
-    },
-  ) {
+  private async verifyActionOtp(params: {
+    action: VdclAdminAction;
+    targetId: string;
+    adminUserId: string;
+    step?: VdclStepUp;
+  }) {
     if (!(await this.settings.isAdminPayoutOtpEnabled())) {
       return;
     }
@@ -348,6 +340,35 @@ export class VdclAdminService {
       });
     }
 
+    return this.commitActivation(version, adminUserId);
+  }
+
+  /**
+   * The system countersignature, run straight after the contributor signs.
+   *
+   * By decision (2026-12-13) a licence binds as soon as the contributor
+   * signs it: every check a reviewer would make is already enforced in code
+   * before the signature lands -- approved KYC, an active account, a
+   * compiled manifest bound to the step-up code, at least one purpose -- so
+   * the separate human countersignature only added a wait. Dialect Library
+   * keeps its levers afterwards: suspend, revoke-countersignature and
+   * withdraw all still work on a system-activated version.
+   *
+   * No step-up: there is no admin to send a code to, and the contributor's
+   * own OTP already authenticated the act this follows. Recorded with a null
+   * actor and `mode: 'system'` so the audit trail says plainly that no
+   * person countersigned.
+   */
+  async activateAsSystem(versionId: string) {
+    const version = await this.assertActivatable(versionId);
+    return this.commitActivation(version, null);
+  }
+
+  private async commitActivation(
+    version: Awaited<ReturnType<VdclAdminService['assertActivatable']>>,
+    adminUserId: string | null,
+  ) {
+    const versionId = version.id;
     const now = new Date();
     const [updated] = await this.prisma.$transaction([
       this.prisma.vdclVersion.update({
@@ -362,8 +383,7 @@ export class VdclAdminService {
       // Supersede whatever was active before -- an agreement has exactly one
       // active version, and the rights check cross-checks this pointer
       // against the version's own status.
-      ...(version.agreement.activeVersionId &&
-      version.agreement.activeVersionId !== versionId
+      ...(version.agreement.activeVersionId && version.agreement.activeVersionId !== versionId
         ? [
             this.prisma.vdclVersion.update({
               where: { id: version.agreement.activeVersionId },
@@ -381,6 +401,7 @@ export class VdclAdminService {
           actorId: adminUserId,
           eventType: 'dl_countersign',
           signatureKind: 'digital',
+          metadata: { mode: adminUserId ? 'admin' : 'system' },
         },
       }),
       this.prisma.vdclAuditEvent.create({
@@ -389,7 +410,9 @@ export class VdclAdminService {
           versionId,
           actorId: adminUserId,
           eventType: 'status_change',
-          detail: `activated (was ${version.status})`,
+          detail: adminUserId
+            ? `activated (was ${version.status})`
+            : `countersigned automatically by the system (was ${version.status})`,
         },
       }),
     ]);
@@ -427,12 +450,7 @@ export class VdclAdminService {
    * Takes effect immediately for new streams -- the rights check reads
    * status live, including on pinned manifest versions.
    */
-  async suspendVersion(
-    versionId: string,
-    adminUserId: string,
-    reason: string,
-    step?: VdclStepUp,
-  ) {
+  async suspendVersion(versionId: string, adminUserId: string, reason: string, step?: VdclStepUp) {
     const version = await this.prisma.vdclVersion.findUnique({ where: { id: versionId } });
     if (!version) {
       throw new NotFoundException('VDCL version not found');

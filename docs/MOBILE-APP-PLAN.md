@@ -136,6 +136,18 @@ for everything else.
   the microphone on launch, after the notification prompt has closed. When
   the OS will no longer prompt, a pull-up sheet offers Settings once per
   launch.
+- **Voice licence (VDCL) in the app.** Profile → Voice licence. A signed
+  licence covers only the recordings that existed at signing, so
+  `GET /vdcl/readiness` now returns `coverage` (active version, in-flight
+  version, `uncoveredCount`), and Home and Trainings show a nudge card while
+  any eligible recording is uncovered or a version waits to be signed. A new
+  version starts from the current one's uses (same consent wording and
+  version as the web's ConsentCards), is reviewed, and signed with a typed
+  name plus the emailed `VDCL_SIGN` code. The system countersigns right after
+  the signature, so it is in force at once. The certificate PNG and licence
+  PDF download through presigned links into the share sheet, and
+  `GET /vdcl/versions/:id/share` returns a public verification link to share.
+  Hidden while `vdclEnabled` is off.
 
 ### Push notifications
 

@@ -127,6 +127,9 @@ function RootNavigator() {
         <Stack.Screen name="payout-accounts" />
         <Stack.Screen name="payout-account-add" />
         <Stack.Screen name="verify-identity" />
+        <Stack.Screen name="licence" />
+        <Stack.Screen name="licence-update" />
+        <Stack.Screen name="licence-sign" />
         <Stack.Screen name="profile-edit" />
         <Stack.Screen name="phone" />
         <Stack.Screen name="security" />

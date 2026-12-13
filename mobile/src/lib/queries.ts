@@ -17,6 +17,9 @@ import type {
   SubmissionStatus,
   TrainerDashboardSummary,
   TrainerReport,
+  VdclReadiness,
+  VdclReview,
+  VdclVersionSummary,
 } from './types';
 
 export const queryKeys = {
@@ -36,6 +39,10 @@ export const queryKeys = {
   inReview: ['words', 'mine', 'in-review'] as const,
   notifications: ['notifications'] as const,
   unread: ['notifications', 'unread'] as const,
+  licence: ['vdcl'] as const,
+  licenceReadiness: ['vdcl', 'readiness'] as const,
+  licenceVersions: ['vdcl', 'versions'] as const,
+  licenceReview: (id: string) => ['vdcl', 'review', id] as const,
 };
 
 export function useDashboard() {
@@ -298,5 +305,48 @@ export function useIntegrations() {
     queryKey: queryKeys.integrations,
     queryFn: () => api.get<Integration[]>('/integrations'),
     staleTime: 5 * 60_000,
+  });
+}
+
+/**
+ * Licensing is admin-gated (`vdclEnabled`); every /vdcl route 403s while it
+ * is off, so nothing is fetched until the flag says it is open.
+ */
+export function useLicenceEnabled() {
+  const settings = usePublicSettings();
+  return settings.data?.vdclEnabled === true;
+}
+
+/** Readiness plus how far the active licence reaches (uncovered recordings). */
+export function useLicenceReadiness(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.licenceReadiness,
+    queryFn: () => api.get<VdclReadiness>('/vdcl/readiness'),
+    enabled,
+    // It scans every recording the trainer has, so don't refetch on every focus.
+    staleTime: 2 * 60_000,
+  });
+}
+
+export function useLicenceVersions(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.licenceVersions,
+    queryFn: () => api.get<VdclVersionSummary[]>('/vdcl/versions'),
+    enabled,
+    // A draft compiles server-side; poll until it is ready to sign.
+    refetchInterval: (query) =>
+      (query.state.data ?? []).some((v) => ['DRAFT', 'PENDING_COMPILATION'].includes(v.status))
+        ? 5_000
+        : false,
+  });
+}
+
+export function useLicenceReview(versionId: string | undefined) {
+  return useQuery({
+    queryKey: queryKeys.licenceReview(versionId ?? ''),
+    queryFn: () => api.get<VdclReview>(`/vdcl/versions/${versionId}/review`),
+    enabled: !!versionId,
+    refetchInterval: (query) =>
+      ['DRAFT', 'PENDING_COMPILATION'].includes(query.state.data?.status ?? '') ? 3_000 : false,
   });
 }

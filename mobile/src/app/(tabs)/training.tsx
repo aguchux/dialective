@@ -7,6 +7,7 @@ import { AppHeader } from '@/components/AppHeader';
 import { Metric, MetricGrid, pct } from '@/components/Metric';
 import { useLauncherClearance } from '@/components/launcher';
 import { Button, ErrorBanner, Screen } from '@/components/ui';
+import { LicenceNudge } from '@/features/licence/LicenceNudge';
 import { RecentRecordings, usePreviewPlayer } from '@/features/recordings/RecentRecordings';
 import { errorMessage } from '@/lib/errors';
 import { formatDl } from '@/lib/format';
@@ -76,6 +77,7 @@ export default function TrainingsScreen() {
         <ErrorBanner message="Your account is under review, so training is paused. We'll notify you when it's cleared." />
       ) : null}
       {dashboard.error ? <ErrorBanner message={errorMessage(dashboard.error)} /> : null}
+      <LicenceNudge />
 
       <Button
         label="Start training"

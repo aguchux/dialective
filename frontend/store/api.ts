@@ -6912,7 +6912,12 @@ export const dialectivaApi = createApi({
       query: (id) => ({ url: `/vdcl/versions/${id}/signing-otp`, method: 'POST' }),
     }),
     signVdclVersion: builder.mutation<
-      { versionId: string; status: VdclVersionStatus; signedAt: string | null },
+      {
+        versionId: string;
+        status: VdclVersionStatus;
+        signedAt: string | null;
+        countersignedAt?: string | null;
+      },
       {
         id: string;
         otpRequestId: string;

@@ -282,6 +282,7 @@ export interface PublicSettings {
   allowedWithdrawalNetworks?: string | null;
   isKycRequiredForWithdrawals?: boolean;
   kycMinWithdrawalTokens?: string | null;
+  vdclEnabled?: boolean;
 }
 
 // --- Domain Conversation task (services/api/src/domain-conversations) ---
@@ -427,4 +428,123 @@ export interface PayoutAccount {
 export interface Bank {
   code: string;
   name: string;
+}
+
+// --- Voice Dataset Contributor Licence (services/api/src/vdcl) ---
+
+export type VdclVersionStatus =
+  | 'DRAFT'
+  | 'PENDING_COMPILATION'
+  | 'PENDING_REVIEW'
+  | 'PENDING_COUNTERSIGNATURE'
+  | 'ACTIVE'
+  | 'SUPERSEDED'
+  | 'WITHDRAWN'
+  | 'SUSPENDED'
+  | 'REJECTED'
+  | 'AMENDMENT_PENDING';
+
+export type VdclPurpose =
+  | 'ASR_TRAINING'
+  | 'TTS_TRAINING'
+  | 'LLM_TRAINING'
+  | 'LINGUISTIC_RESEARCH'
+  | 'DATASET_REDISTRIBUTION'
+  | 'PUBLIC_PROMOTION'
+  | 'BIOMETRIC_PROCESSING';
+
+export interface VdclReadiness {
+  ready: boolean;
+  blockers: { requirement: string; detail: string; actionable: boolean }[];
+  inventory: {
+    eligibleCount: number;
+    excludedCount: number;
+    exclusionsByReason: Record<string, number>;
+    totalDurationMs: string;
+    transcriptCount: number;
+    meanCompositeScore: number | null;
+  } | null;
+  dialectTags: string[];
+  existingAgreement: {
+    id: string;
+    licenceKey: string;
+    withdrawnAt: string | null;
+    activeVersionId: string | null;
+  } | null;
+  coverage: {
+    activeVersion: {
+      versionId: string;
+      version: number;
+      countersignedAt: string | null;
+      recordingCount: number;
+    } | null;
+    inFlightVersion: { versionId: string; version: number; status: VdclVersionStatus } | null;
+    uncoveredCount: number;
+  };
+}
+
+export interface VdclVersionSummary {
+  versionId: string;
+  version: number;
+  status: VdclVersionStatus;
+  licenceKey: string;
+  dialectTags: string[];
+  withdrawn: boolean;
+  recordingCount: number | null;
+  blockerMessage: string | null;
+  rejectionReason: string | null;
+  rejectedAt: string | null;
+  signedAt: string | null;
+  countersignedAt: string | null;
+  createdAt: string;
+}
+
+export interface VdclReview {
+  versionId: string;
+  version: number;
+  status: VdclVersionStatus;
+  licenceKey: string;
+  dialectTags: string[];
+  termsVersion: string | null;
+  manifestHash: string | null;
+  signedAt: string | null;
+  countersignedAt: string | null;
+  purposes: { purpose: VdclPurpose; wordingVersion: string }[];
+  manifest: {
+    manifestKey: string;
+    recordingCount: number;
+    totalDurationMs: string;
+    transcriptCount: number;
+    excludedCount: number;
+    meanCompositeScore: string | number | null;
+    compiledAt: string;
+  } | null;
+}
+
+export interface VdclDraftResult {
+  versionId: string;
+  version: number;
+  licenceKey: string;
+  compiled: boolean;
+  compilationError: string | null;
+  recordingCount: number | null;
+}
+
+export interface VdclSignResult {
+  versionId: string;
+  status: VdclVersionStatus;
+  signedAt: string | null;
+  countersignedAt: string | null;
+}
+
+export interface VdclDocumentLink {
+  url: string;
+  expiresInSeconds: number;
+}
+
+export interface VdclShareLink {
+  verificationUrl: string;
+  licenceKey: string;
+  version: number;
+  status: VdclVersionStatus;
 }

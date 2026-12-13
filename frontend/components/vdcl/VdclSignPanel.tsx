@@ -55,6 +55,7 @@ export function VdclSignPanel({ versionId }: { versionId: string }) {
   const [confirmed, setConfirmed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [signedAt, setSignedAt] = useState<string | null>(null);
+  const [boundAt, setBoundAt] = useState<string | null>(null);
 
   if (!data) return null;
 
@@ -66,8 +67,10 @@ export function VdclSignPanel({ versionId }: { versionId: string }) {
           You have signed
         </h2>
         <p className="mt-1.5 text-sm leading-relaxed text-muted">
-          Signed {new Date(data.signedAt ?? signedAt!).toLocaleString()}. Dialect Library
-          countersigns after its compliance review — your licence grants nothing until it does.
+          Signed {new Date(data.signedAt ?? signedAt!).toLocaleString()}.{' '}
+          {data.countersignedAt || boundAt
+            ? 'Dialect Library countersigned it automatically, so your licence is now in force and your certificate is ready to download.'
+            : 'Dialect Library countersigns it automatically. If that has not happened within a few minutes, it will be done by hand.'}
         </p>
         {data.manifestHash ? (
           <p className="mt-3 break-all rounded-lg bg-surface/60 px-3 py-2 font-mono text-xs text-muted">
@@ -102,6 +105,7 @@ export function VdclSignPanel({ versionId }: { versionId: string }) {
         signatureLabel: typedName,
       }).unwrap();
       setSignedAt(result.signedAt);
+      setBoundAt(result.countersignedAt ?? null);
     } catch (err) {
       setError(normalizeErrorMessage(err, 'Could not sign your licence.'));
     }

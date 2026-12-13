@@ -1,4 +1,4 @@
-import { KycStatus } from '@dialectiva/db';
+import { KycStatus, StreamRecordKind, SubmissionStatus, VdclVersionStatus } from '@dialectiva/db';
 import { VdclReadinessService } from './readiness.service';
 
 /**
@@ -10,11 +10,18 @@ import { VdclReadinessService } from './readiness.service';
  * flow leaves rows behind that mean nothing.
  */
 describe('VdclReadinessService', () => {
-  function makeService(opts: {
-    user?: Record<string, unknown> | null;
-    agreement?: Record<string, unknown> | null;
-    inventory?: Record<string, unknown>;
-  } = {}) {
+  function makeService(
+    opts: {
+      user?: Record<string, unknown> | null;
+      agreement?: Record<string, unknown> | null;
+      inventory?: Record<string, unknown>;
+      activeVersion?: Record<string, unknown> | null;
+      inFlight?: Record<string, unknown> | null;
+      covered?: { recordKind: StreamRecordKind; recordingId: string }[];
+      words?: Record<string, unknown>[];
+      conversations?: Record<string, unknown>[];
+    } = {},
+  ) {
     const prisma = {
       user: {
         findUnique: jest
@@ -23,6 +30,20 @@ describe('VdclReadinessService', () => {
       },
       vdclAgreement: {
         findUnique: jest.fn().mockResolvedValue(opts.agreement ?? null),
+      },
+      vdclVersion: {
+        findFirst: jest.fn((args: { where: { status: unknown } }) =>
+          Promise.resolve(
+            typeof args.where.status === 'object'
+              ? (opts.inFlight ?? null)
+              : (opts.activeVersion ?? null),
+          ),
+        ),
+      },
+      vdclManifestItem: { findMany: jest.fn().mockResolvedValue(opts.covered ?? []) },
+      wordRecording: { findMany: jest.fn().mockResolvedValue(opts.words ?? []) },
+      domainConversationRecording: {
+        findMany: jest.fn().mockResolvedValue(opts.conversations ?? []),
       },
     };
     const compilation = {
@@ -112,9 +133,7 @@ describe('VdclReadinessService', () => {
   it('blocks a suspended account without telling them to fix it themselves', async () => {
     const { service } = makeService({ user: defaultUser({ status: 'SUSPENDED' }) });
     const result = await service.check('user-1');
-    const blocker = result.blockers.find(
-      (b) => b.requirement === 'Account in good standing',
-    );
+    const blocker = result.blockers.find((b) => b.requirement === 'Account in good standing');
     expect(blocker?.actionable).toBe(false);
   });
 
@@ -186,9 +205,7 @@ describe('VdclReadinessService', () => {
       },
     });
     const result = await service.check('user-1');
-    const blocker = result.blockers.find((b) =>
-      b.requirement.includes('withdrawn'),
-    );
+    const blocker = result.blockers.find((b) => b.requirement.includes('withdrawn'));
     expect(blocker?.actionable).toBe(false);
     expect(blocker?.detail).toMatch(/support/i);
   });
@@ -227,5 +244,88 @@ describe('VdclReadinessService', () => {
     });
     const result = await service.check('user-1');
     expect(result.blockers.length).toBeGreaterThanOrEqual(3);
+  });
+  describe('coverage', () => {
+    function word(id: string, overrides: Record<string, unknown> = {}) {
+      return {
+        id,
+        userId: 'user-1',
+        dialectTag: 'ig-ng',
+        status: SubmissionStatus.SETTLED,
+        score: 80,
+        compositeScore: null,
+        durationMs: 2000,
+        transcript: 'x',
+        audioKey: `k/${id}`,
+        audioDeletedAt: null,
+        misplacedDialectAt: null,
+        noAudioClawedBackAt: null,
+        ...overrides,
+      };
+    }
+    const agreement = { id: 'a1', licenceKey: 'L', withdrawnAt: null, activeVersionId: 'v1' };
+
+    it('counts eligible recordings outside the active manifest', async () => {
+      const { service } = makeService({
+        agreement,
+        activeVersion: {
+          id: 'v1',
+          version: 1,
+          countersignedAt: new Date(),
+          manifest: { id: 'm1', recordingCount: 1 },
+        },
+        covered: [{ recordKind: StreamRecordKind.WORD_RECORDING, recordingId: 'w1' }],
+        words: [word('w1'), word('w2'), word('w3', { status: SubmissionStatus.REJECTED })],
+        conversations: [
+          {
+            id: 'w1', // same id, other table: must not read as covered
+            userId: 'user-1',
+            dialectTag: 'ig-ng',
+            status: SubmissionStatus.SCORED,
+            compositeScore: 70,
+            durationMs: 9000,
+            audioKey: 'k/c1',
+            audioDeletedAt: null,
+          },
+        ],
+      });
+
+      const result = await service.check('user-1');
+
+      expect(result.coverage.uncoveredCount).toBe(2);
+      expect(result.coverage.activeVersion).toMatchObject({ versionId: 'v1', recordingCount: 1 });
+    });
+
+    it('treats everything eligible as uncovered when nothing is active', async () => {
+      const { service } = makeService({ words: [word('w1'), word('w2')] });
+      const result = await service.check('user-1');
+      expect(result.coverage).toEqual({
+        activeVersion: null,
+        inFlightVersion: null,
+        uncoveredCount: 2,
+      });
+    });
+
+    it('reports the version already on its way', async () => {
+      const { service } = makeService({
+        agreement: { ...agreement, activeVersionId: null },
+        inFlight: { id: 'v2', version: 2, status: VdclVersionStatus.PENDING_REVIEW },
+      });
+      const result = await service.check('user-1');
+      expect(result.coverage.inFlightVersion).toEqual({
+        versionId: 'v2',
+        version: 2,
+        status: VdclVersionStatus.PENDING_REVIEW,
+      });
+    });
+
+    it('asks for nothing under a withdrawn licence', async () => {
+      const { service } = makeService({
+        agreement: { ...agreement, withdrawnAt: new Date(), activeVersionId: null },
+        words: [word('w1')],
+      });
+      const result = await service.check('user-1');
+      expect(result.coverage.uncoveredCount).toBe(0);
+    });
   });
 });

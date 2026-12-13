@@ -10,11 +10,13 @@ import { VdclAdminService } from './vdcl-admin.service';
  * refusing merely blocks an admin.
  */
 describe('VdclAdminService', () => {
-  function makeService(overrides: {
-    version?: Record<string, unknown> | null;
-    agreement?: Record<string, unknown> | null;
-    otpEnabled?: boolean;
-  } = {}) {
+  function makeService(
+    overrides: {
+      version?: Record<string, unknown> | null;
+      agreement?: Record<string, unknown> | null;
+      otpEnabled?: boolean;
+    } = {},
+  ) {
     const tx = {
       vdclVersion: { update: jest.fn().mockResolvedValue({ id: 'v1' }) },
       vdclAgreement: { update: jest.fn().mockResolvedValue({ id: 'a1' }) },
@@ -23,15 +25,15 @@ describe('VdclAdminService', () => {
     };
     const prisma = {
       vdclVersion: {
-        findUnique: jest.fn().mockResolvedValue(
-          overrides.version === undefined ? null : overrides.version,
-        ),
+        findUnique: jest
+          .fn()
+          .mockResolvedValue(overrides.version === undefined ? null : overrides.version),
         update: jest.fn().mockResolvedValue({ id: 'v1' }),
       },
       vdclAgreement: {
-        findUnique: jest.fn().mockResolvedValue(
-          overrides.agreement === undefined ? null : overrides.agreement,
-        ),
+        findUnique: jest
+          .fn()
+          .mockResolvedValue(overrides.agreement === undefined ? null : overrides.agreement),
         update: jest.fn().mockResolvedValue({ id: 'a1' }),
         findMany: jest.fn().mockResolvedValue([]),
       },
@@ -100,6 +102,36 @@ describe('VdclAdminService', () => {
       });
       // Decks holding these recordings just GAINED coverage.
       expect(coverageNotifier.notifyForAgreement).toHaveBeenCalledWith('a1', 'reinstated');
+    });
+
+    it('activates as the system with no actor and no step-up, even with admin OTP on', async () => {
+      const { service, prisma, otp, documents } = makeService({
+        version: pending,
+        otpEnabled: true,
+      });
+
+      await service.activateAsSystem('v1');
+
+      expect(otp.verify).not.toHaveBeenCalled();
+      expect(prisma.vdclVersion.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            status: VdclVersionStatus.ACTIVE,
+            countersignedById: null,
+          }),
+        }),
+      );
+      expect(prisma.vdclSignatureEvent.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ actorId: null, metadata: { mode: 'system' } }),
+      });
+      expect(documents.issueDocuments).toHaveBeenCalledWith('v1');
+    });
+
+    it('refuses to system-activate a version that is not awaiting countersignature', async () => {
+      const { service } = makeService({
+        version: { ...pending, status: VdclVersionStatus.PENDING_REVIEW },
+      });
+      await expect(service.activateAsSystem('v1')).rejects.toThrow(BadRequestException);
     });
 
     it.each([

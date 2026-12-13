@@ -1,8 +1,4 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { KycStatus, VdclVersionStatus } from '@dialectiva/db';
 import { VdclSigningService } from './vdcl-signing.service';
 import { vdclSigningContextHash } from './vdcl-signing-context.util';
@@ -18,12 +14,15 @@ import { vdclSigningContextHash } from './vdcl-signing-context.util';
  * signed version" -- enforced rather than documented.
  */
 describe('VdclSigningService', () => {
-  function makeService(opts: {
-    version?: Record<string, unknown> | null;
-    user?: Record<string, unknown>;
-    signatureEvent?: Record<string, unknown> | null;
-    claimCount?: number;
-  } = {}) {
+  function makeService(
+    opts: {
+      version?: Record<string, unknown> | null;
+      user?: Record<string, unknown>;
+      signatureEvent?: Record<string, unknown> | null;
+      claimCount?: number;
+      activateFails?: boolean;
+    } = {},
+  ) {
     const tx = {
       otpCode: { update: jest.fn().mockResolvedValue({}) },
       vdclVersion: {
@@ -69,19 +68,37 @@ describe('VdclSigningService', () => {
         ),
       },
       user: {
-        findUniqueOrThrow: jest.fn().mockResolvedValue(
-          opts.user ?? { email: 'c@example.com', kycStatus: KycStatus.APPROVED, status: 'ACTIVE' },
-        ),
+        findUniqueOrThrow: jest
+          .fn()
+          .mockResolvedValue(
+            opts.user ?? {
+              email: 'c@example.com',
+              kycStatus: KycStatus.APPROVED,
+              status: 'ACTIVE',
+            },
+          ),
       },
       $transaction: jest.fn((fn: (t: unknown) => Promise<unknown>) => fn(tx)),
     };
     const otp = {
-      issueForUser: jest
-        .fn()
-        .mockResolvedValue({ otpRequestId: 'otp-1', expiresInSeconds: 600 }),
+      issueForUser: jest.fn().mockResolvedValue({ otpRequestId: 'otp-1', expiresInSeconds: 600 }),
       verifyWithoutConsuming: jest.fn().mockResolvedValue({ id: 'otp-row-1' }),
     };
-    return { service: new VdclSigningService(prisma as never, otp as never), prisma, otp, tx };
+    const admin = {
+      activateAsSystem: opts.activateFails
+        ? jest.fn().mockRejectedValue(new Error('render blip'))
+        : jest.fn().mockResolvedValue({
+            status: VdclVersionStatus.ACTIVE,
+            countersignedAt: new Date('2026-12-13T10:00:00Z'),
+          }),
+    };
+    return {
+      service: new VdclSigningService(prisma as never, otp as never, admin as never),
+      prisma,
+      otp,
+      tx,
+      admin,
+    };
   }
 
   function defaultVersion(overrides: Record<string, unknown> = {}) {
@@ -116,7 +133,7 @@ describe('VdclSigningService', () => {
   };
 
   describe('ownership', () => {
-    it("refuses a version belonging to someone else, as NotFound rather than Forbidden", async () => {
+    it('refuses a version belonging to someone else, as NotFound rather than Forbidden', async () => {
       // A contributor probing ids must not learn that a version exists
       // under someone else's name.
       const { service } = makeService({
@@ -291,18 +308,14 @@ describe('VdclSigningService', () => {
         version: defaultVersion({ status: VdclVersionStatus.ACTIVE }),
       });
 
-      await expect(service.requestSigningOtp('v1', 'user-1')).rejects.toThrow(
-        BadRequestException,
-      );
+      await expect(service.requestSigningOtp('v1', 'user-1')).rejects.toThrow(BadRequestException);
       expect(otp.issueForUser).not.toHaveBeenCalled();
     });
   });
 
   describe('recording the signature', () => {
-    it('moves to PENDING_COUNTERSIGNATURE, never straight to ACTIVE', async () => {
-      // Dialect Library countersigns separately after compliance review,
-      // and only that step grants rights.
-      const { service, tx } = makeService();
+    it('records the signature as PENDING_COUNTERSIGNATURE, then the system binds it', async () => {
+      const { service, tx, admin } = makeService();
 
       const result = await service.sign(signArgs);
 
@@ -313,7 +326,26 @@ describe('VdclSigningService', () => {
           }),
         }),
       );
+      expect(admin.activateAsSystem).toHaveBeenCalledWith('v1');
+      expect(result.status).toBe(VdclVersionStatus.ACTIVE);
+      expect(result.countersignedAt).toEqual(new Date('2026-12-13T10:00:00Z'));
+    });
+
+    it('keeps the signature when the system countersignature fails', async () => {
+      // The version then waits for an admin, as it did before auto-binding.
+      const { service, admin } = makeService({ activateFails: true });
+
+      const result = await service.sign(signArgs);
+
+      expect(admin.activateAsSystem).toHaveBeenCalled();
       expect(result.status).toBe(VdclVersionStatus.PENDING_COUNTERSIGNATURE);
+      expect(result.countersignedAt).toBeNull();
+    });
+
+    it('never binds when the signature itself is refused', async () => {
+      const { service, admin } = makeService({ claimCount: 0 });
+      await expect(service.sign(signArgs)).rejects.toThrow(/already signed/i);
+      expect(admin.activateAsSystem).not.toHaveBeenCalled();
     });
 
     it('guards the status write so two concurrent signatures cannot both land', async () => {

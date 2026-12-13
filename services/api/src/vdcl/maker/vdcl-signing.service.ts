@@ -9,6 +9,7 @@ import { KycStatus, VdclVersionStatus } from '@dialectiva/db';
 import { PrismaService } from '../../prisma/prisma.service';
 import { OtpService } from '../../otp/otp.service';
 import { vdclSigningContextHash } from './vdcl-signing-context.util';
+import { VdclAdminService } from '../admin/vdcl-admin.service';
 
 export type SignatureKind = 'drawn' | 'typed' | 'digital';
 
@@ -40,6 +41,7 @@ export class VdclSigningService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly otp: OtpService,
+    private readonly admin: VdclAdminService,
   ) {}
 
   /**
@@ -61,7 +63,9 @@ export class VdclSigningService {
             withdrawnAt: true,
           },
         },
-        manifest: { select: { id: true, manifestKey: true, recordingCount: true, dialectTags: true } },
+        manifest: {
+          select: { id: true, manifestKey: true, recordingCount: true, dialectTags: true },
+        },
         grants: { select: { purpose: true, wordingVersion: true } },
       },
     });
@@ -136,12 +140,7 @@ export class VdclSigningService {
       purposes: version.grants.map((g) => g.purpose),
     });
 
-    const issued = await this.otp.issueForUser(
-      contributorId,
-      'VDCL_SIGN',
-      user.email,
-      contextHash,
-    );
+    const issued = await this.otp.issueForUser(contributorId, 'VDCL_SIGN', user.email, contextHash);
 
     return {
       otpRequestId: issued.otpRequestId,
@@ -170,7 +169,7 @@ export class VdclSigningService {
     if (version.status !== VdclVersionStatus.PENDING_REVIEW) {
       throw new BadRequestException(
         version.status === VdclVersionStatus.DRAFT ||
-        version.status === VdclVersionStatus.PENDING_COMPILATION
+          version.status === VdclVersionStatus.PENDING_COMPILATION
           ? 'This licence is still being compiled. You will be able to sign once it is ready.'
           : `This version cannot be signed (it is ${version.status}).`,
       );
@@ -210,11 +209,14 @@ export class VdclSigningService {
   }
 
   /**
-   * Record the contributor's signature.
+   * Record the contributor's signature, then bind it.
    *
-   * Moves the version to PENDING_COUNTERSIGNATURE. It does NOT activate:
-   * Dialect Library countersigns separately after compliance review, and
-   * only that step grants rights.
+   * The signature moves the version to PENDING_COUNTERSIGNATURE; the system
+   * countersignature (VdclAdminService.activateAsSystem) follows straight
+   * away and makes it ACTIVE, which is what grants rights and issues the
+   * certificate. The two are separate writes on purpose: if the system step
+   * fails, the signature still stands and the version waits for an admin to
+   * countersign it by hand, exactly as before.
    */
   async sign(params: {
     versionId: string;
@@ -302,10 +304,25 @@ export class VdclSigningService {
       return tx.vdclVersion.findUniqueOrThrow({ where: { id: version.id } });
     });
 
+    let status = signed.status;
+    let countersignedAt: Date | null = null;
+    try {
+      const activated = await this.admin.activateAsSystem(signed.id);
+      status = activated.status;
+      countersignedAt = activated.countersignedAt;
+    } catch (err) {
+      this.logger.error(
+        `Version ${signed.id} signed but the system countersignature failed; it waits for an admin: ${
+          err instanceof Error ? err.message : err
+        }`,
+      );
+    }
+
     return {
       versionId: signed.id,
-      status: signed.status,
+      status,
       signedAt: signed.signedAt,
+      countersignedAt,
       manifestHash: signed.manifestHash,
     };
   }

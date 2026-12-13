@@ -19,8 +19,7 @@ import { renderVdclCertificatePng } from './vdcl-png.util';
  * Objects are written private; the prefix is not the access control, the
  * lack of a public-read ACL is.
  */
-const DOCUMENTS_BUCKET =
-  process.env.SPACES_VDCL_DOCUMENTS_BUCKET ?? 'golojan-do-s3-bucket';
+const DOCUMENTS_BUCKET = process.env.SPACES_VDCL_DOCUMENTS_BUCKET ?? 'golojan-do-s3-bucket';
 
 function sha256(buf: Buffer): string {
   return createHash('sha256').update(buf).digest('hex');
@@ -219,17 +218,55 @@ export class VdclDocumentsService {
   }
 
   /**
+   * A public verification link the contributor can share alongside the
+   * certificate.
+   *
+   * Freshly signed on each call: verification checks the HMAC, version and
+   * manifest hash, never the per-document nonce, so a new token verifies the
+   * same as the one in the QR. Only for the owner, and only once Dialect
+   * Library has countersigned -- before that there is nothing to verify.
+   */
+  async getShareLink(params: { versionId: string; requesterId: string }) {
+    const version = await this.prisma.vdclVersion.findUnique({
+      where: { id: params.versionId },
+      select: {
+        id: true,
+        version: true,
+        status: true,
+        manifestHash: true,
+        countersignedAt: true,
+        agreement: { select: { contributorId: true, licenceKey: true } },
+      },
+    });
+    if (!version || version.agreement.contributorId !== params.requesterId) {
+      throw new NotFoundException('VDCL version not found');
+    }
+    if (!version.countersignedAt || !version.manifestHash) {
+      throw new BadRequestException(
+        'This licence has not been bound yet, so there is nothing to verify.',
+      );
+    }
+    const { token } = issueVerificationToken({
+      versionId: version.id,
+      version: version.version,
+      manifestHash: version.manifestHash,
+    });
+    return {
+      verificationUrl: verificationUrl(token),
+      licenceKey: version.agreement.licenceKey,
+      version: version.version,
+      status: version.status,
+    };
+  }
+
+  /**
    * The machine-readable manifest, for internal verification.
    *
    * Contributor-and-staff only, same as the documents: it lists recording
    * ids, which are the contributor's own work and are not a subscriber's to
    * enumerate.
    */
-  async getJsonManifest(params: {
-    versionId: string;
-    requesterId: string;
-    isStaff: boolean;
-  }) {
+  async getJsonManifest(params: { versionId: string; requesterId: string; isStaff: boolean }) {
     const version = await this.loadForRender(params.versionId);
     if (!params.isStaff && version.agreement.contributorId !== params.requesterId) {
       throw new NotFoundException('VDCL version not found');
@@ -328,9 +365,7 @@ export class VdclDocumentsService {
     const byTag = new Map(rows.map((r) => [r.tag, r.name]));
     // Sorted by the displayed name so a multi-dialect certificate reads
     // alphabetically rather than in tag order, which looks arbitrary.
-    return tags
-      .map((tag) => byTag.get(tag) ?? tag)
-      .sort((a, b) => a.localeCompare(b));
+    return tags.map((tag) => byTag.get(tag) ?? tag).sort((a, b) => a.localeCompare(b));
   }
 
   private async toDocumentData(
@@ -344,16 +379,15 @@ export class VdclDocumentsService {
     return {
       licenceKey: version.agreement.licenceKey,
       version: version.version,
-      status: version.agreement.withdrawnAt
-        ? VdclVersionStatus.WITHDRAWN
-        : version.status,
+      status: version.agreement.withdrawnAt ? VdclVersionStatus.WITHDRAWN : version.status,
       manifestKey: version.manifest!.manifestKey,
       manifestHash: version.manifestHash!,
       dialectTags: dialectNames,
       countryName: version.agreement.country?.name ?? null,
-      contributorLabel: `Contributor ${contributorShortId(
-        version.agreement.contributorId,
-      ).slice(0, 6)}`,
+      contributorLabel: `Contributor ${contributorShortId(version.agreement.contributorId).slice(
+        0,
+        6,
+      )}`,
       contributorName: name || null,
       kycVerified: contributor.kycStatus === KycStatus.APPROVED,
       signedAt: version.signedAt,

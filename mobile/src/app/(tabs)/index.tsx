@@ -9,6 +9,7 @@ import { BarChart } from '@/components/BarChart';
 import { Line, Metric, MetricGrid, num, pct } from '@/components/Metric';
 import { Body, Button, Card, ErrorBanner, Screen } from '@/components/ui';
 import { useLauncherClearance } from '@/components/launcher';
+import { LicenceNudge } from '@/features/licence/LicenceNudge';
 import { errorMessage } from '@/lib/errors';
 import { formatDl, formatMoney } from '@/lib/format';
 import { useDashboard, useEarningsChart, useInReviewCount, useReport } from '@/lib/queries';
@@ -63,6 +64,7 @@ export default function HomeScreen() {
         <ErrorBanner message="Your account is under review, so training is paused. We'll notify you when it's cleared." />
       ) : null}
       {error ? <ErrorBanner message={errorMessage(error)} /> : null}
+      <LicenceNudge />
 
       <Card style={{ backgroundColor: t.accent, borderColor: t.accent }}>
         <Text style={[styles.cardLabel, { color: t.onAccent }]}>Dial balance</Text>

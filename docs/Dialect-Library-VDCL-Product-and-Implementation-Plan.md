@@ -174,6 +174,8 @@ The contributor:
 
 Dialect Library countersigns only after compilation and compliance review have succeeded.
 
+> **Implemented (2026-12-13): automatic system countersignature.** Every review check is enforced in code before the contributor can sign: approved KYC, an active account, a compiled manifest bound to the signing OTP, and at least one purpose. So `VdclSigningService.sign` calls `VdclAdminService.activateAsSystem` straight after the signature, and the licence is ACTIVE and its documents are issued at once. The system countersignature is recorded with a null actor and `metadata.mode = 'system'`. If it fails, the version stays `PENDING_COUNTERSIGNATURE` for an admin to countersign by hand. Suspend, revoke-countersignature and withdraw still apply afterwards.
+
 ### Stage 7 — Compilation and review
 
 Display the promised **24 hours to 30 days** as a transparent status pipeline:

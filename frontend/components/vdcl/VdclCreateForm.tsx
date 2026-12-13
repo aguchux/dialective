@@ -140,8 +140,8 @@ export function VdclCreateForm() {
             <span>
               This creates{' '}
               <strong className="font-bold text-ink">version {nextVersionNumber}</strong> of your
-              licence. Your current licence stays in force until Dialect Library countersigns the
-              new one.
+              licence. Your current licence stays in force until you sign the new one, which then
+              replaces it straight away.
             </span>
           </p>
         ) : null}

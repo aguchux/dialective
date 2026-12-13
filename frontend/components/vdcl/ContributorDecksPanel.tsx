@@ -58,7 +58,7 @@ export function ContributorDecksPanel({ vdclEnabled }: { vdclEnabled: boolean })
       <EmptyState
         icon={<Disc3 className="size-5" aria-hidden="true" />}
         title="No decks yet"
-        body="Once your licence is signed and countersigned, your recordings appear here grouped by dialect — one deck for each dialect you record in."
+        body="Once you sign your licence, your recordings appear here grouped by dialect — one deck for each dialect you record in."
         action={
           <Link
             className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-accent px-4 font-extrabold text-white hover:bg-accent-dark"
@@ -89,8 +89,8 @@ export function ContributorDecksPanel({ vdclEnabled }: { vdclEnabled: boolean })
 
       <p className="mt-6 text-sm leading-relaxed text-muted">
         Your licensed recordings are already available to subscribers individually, found by dialect
-        and never by name. Publishing a deck groups one dialect into a single collection a subscriber
-        can browse as a unit. Either way, nothing identifies you as the contributor.
+        and never by name. Publishing a deck groups one dialect into a single collection a
+        subscriber can browse as a unit. Either way, nothing identifies you as the contributor.
       </p>
     </div>
   );

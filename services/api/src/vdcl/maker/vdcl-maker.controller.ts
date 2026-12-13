@@ -92,7 +92,7 @@ export class VdclMakerController {
     return this.signing.requestSigningOtp(id, req.user.sub);
   }
 
-  /** Stage 6: record the signature. Moves to PENDING_COUNTERSIGNATURE, not ACTIVE. */
+  /** Stage 6: record the signature; the system countersignature then makes it ACTIVE. */
   @Post('versions/:id/sign')
   sign(@Param('id') id: string, @Body() dto: SignVdclVersionDto, @Req() req: AuthedRequest) {
     return this.signing.sign({
@@ -137,6 +137,12 @@ export class VdclMakerController {
       requesterId: req.user.sub,
       isStaff: false,
     });
+  }
+
+  /** A public verification link to share with the certificate. Owner-only. */
+  @Get('versions/:id/share')
+  shareLink(@Param('id') id: string, @Req() req: AuthedRequest) {
+    return this.documents.getShareLink({ versionId: id, requesterId: req.user.sub });
   }
 
   /** The machine-readable manifest of exactly what this licence covers. */

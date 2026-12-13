@@ -106,10 +106,13 @@ src/app/            Expo Router routes only
   scores.tsx, tokens.tsx, payout-accounts.tsx, payout-account-add.tsx,
   verify-identity.tsx, dialect.tsx, notification-settings.tsx,
   notifications.tsx, profile-edit.tsx, phone.tsx, security.tsx, delete-account.tsx
+  licence.tsx       Voice licence (VDCL): coverage, certificate share/download, versions
+  licence-update.tsx, licence-sign.tsx  new version: choose uses, review, sign (email OTP)
 src/auth/           AuthProvider (session restore, login/OTP, sign out)
 src/lib/            api client, token store, errors, types, queries, format, links
 src/features/training/  recorder hook, upload, QRAC sheet, shared task UI, pure rules + tests
 src/features/recordings/  shared recording list with playback (Recordings, Scores)
+src/features/licence/  VDCL rules + tests (consent wording mirrors the web), nudge card, certificate sharing
 src/features/wallet/    ledger list ("smart table"), ledger labels and filter chips + tests
 src/features/payouts/   payout-account rules + tests
 src/features/phone/     WhatsApp peer verification

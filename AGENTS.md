@@ -556,6 +556,10 @@ dialect, phone verification (SMS code or WhatsApp peer check), identity
 verification (DLKYC only: `POST /kyc/session` with `source: 'app'` pins the
 self-hosted provider and signs a `dialectlibrary://verify-identity` return
 link; result polled),
+the Voice Dataset Contributor Licence (VDCL: coverage of new recordings via
+`/vdcl/readiness`'s `coverage`, update-and-sign with the emailed code, which the
+system countersigns at once, and certificate/PDF download and share with a
+`/vdcl/versions/:id/share` verification link),
 payout accounts (OTP-gated add and delete, the same as the web; set-default is
 OTP-gated in the app via `POST /payout-accounts/:id/default{,/otp}`), security,
 and in-app account closure (`/auth/me/close` deactivates and marks the
