@@ -50,10 +50,25 @@ export default function PrivacyPage() {
               </li>
               <li>
                 <span className="font-bold text-[#050505]">Wallet and transaction data</span> — your
-                DL balance, ledger of deposits, withdrawals, and referral bonuses, and the
-                destination wallet address you provide for withdrawals. Crypto deposits are
-                processed by our payment processor, NOWPayments; we do not collect or store your
-                card details, since deposits are made in USDC/USDT, not by card.
+                DL balance and a ledger of earnings, deposits, withdrawals, and referral bonuses.
+                Deposits are handled by our payment processors (see section 4); card details are
+                entered with the processor, and we do not collect or store them.
+              </li>
+              <li>
+                <span className="font-bold text-[#050505]">Payout accounts</span> — the details of
+                the accounts you save to receive withdrawals: for example a bank account (bank,
+                account name and number), a mobile-money number, an account connected through
+                Stripe, or a stablecoin wallet address, depending on the methods available to you.
+              </li>
+              <li>
+                <span className="font-bold text-[#050505]">Phone number</span> — if you add one, to
+                verify it and to send security codes and account messages.
+              </li>
+              <li>
+                <span className="font-bold text-[#050505]">Identity verification</span> — before you
+                can withdraw, we verify your identity. This uses photos of you and of your identity
+                document and the details on it, and the result of the check. These are stored
+                encrypted and used only to verify you and prevent fraud.
               </li>
               <li>
                 <span className="font-bold text-[#050505]">Referral data</span> — your referral code
@@ -74,6 +89,7 @@ export default function PrivacyPage() {
               <li>Create and secure your account, and verify your email.</li>
               <li>Build and license voice and dialect datasets from trainer submissions.</li>
               <li>Process wallet deposits and withdrawals and calculate referral bonuses.</li>
+              <li>Verify your identity and phone number before payouts.</li>
               <li>
                 Send transactional emails — password resets, email verification, and magic-link
                 sign-in.
@@ -88,8 +104,16 @@ export default function PrivacyPage() {
             <p>We share limited data with the third-party services that power the platform:</p>
             <ul className="ml-5 list-disc grid gap-1.5">
               <li>
-                <span className="font-bold text-[#050505]">NOWPayments</span> — to process crypto
-                deposits. NOWPayments handles the payment itself; we never see your private keys.
+                <span className="font-bold text-[#050505]">Payment and payout processors</span> —
+                NOWPayments (stablecoin deposits), Flutterwave (card, bank, and mobile-money
+                deposits and payouts), and Stripe (payouts to accounts connected through Stripe), to
+                process the payments you make or receive. They handle the payment itself; we never
+                see your card details or private keys.
+              </li>
+              <li>
+                <span className="font-bold text-[#050505]">Messaging providers</span> — SMS and
+                WhatsApp providers, to deliver verification codes to your phone, and Expo&apos;s
+                push notification service, to deliver notifications to the Dialect Library app.
               </li>
               <li>
                 <span className="font-bold text-[#050505]">DigitalOcean Spaces</span> — to store
