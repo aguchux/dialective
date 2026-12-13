@@ -563,9 +563,15 @@ system countersigns at once, and certificate/PDF download and share with a
 payout accounts (OTP-gated add and delete, the same as the web; set-default is
 OTP-gated in the app via `POST /payout-accounts/:id/default{,/otp}`), security,
 and in-app account closure (`/auth/me/close` deactivates and marks the
-account CLOSED; by decision nothing is deleted and there is no purge job). Money
-itself only moves on the web: deposits and withdrawals open the web app;
-markets and P2P are not in the app at all.
+account CLOSED; by decision nothing is deleted and there is no purge job). Deposits
+open the web app. Withdrawals are native (`withdraw.tsx`: a saved Nigerian bank
+account, mobile money elsewhere, or a USDT/USDC wallet, via
+`/wallet/withdrawals{,/otp}`), paid by the team, never a P2P sale; markets and
+P2P are not in the app at all. Bank and mobile-money withdrawals are accepted
+while either Flutterwave payouts or Bank Transfer payouts
+(`isPlatformPayoutEnabled`) are on; a free-entry (`provider: 'manual'`)
+account needs Bank Transfer payouts, and the Flutterwave allowlists apply only
+when Flutterwave will pay.
 Install tracking: each install reports to `PUT /app-installations`
 (`AppInstallation`), listed for admins at `/admin/app-installs` (People →
 App Installs) via `GET /admin/app-installations{,/summary}`.

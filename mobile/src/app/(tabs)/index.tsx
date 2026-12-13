@@ -10,6 +10,7 @@ import { Line, Metric, MetricGrid, num, pct } from '@/components/Metric';
 import { Body, Button, Card, ErrorBanner, Screen } from '@/components/ui';
 import { useLauncherClearance } from '@/components/launcher';
 import { LicenceNudge } from '@/features/licence/LicenceNudge';
+import { WithdrawChip } from '@/features/wallet/WithdrawChip';
 import { errorMessage } from '@/lib/errors';
 import { formatDl, formatMoney } from '@/lib/format';
 import { useDashboard, useEarningsChart, useInReviewCount, useReport } from '@/lib/queries';
@@ -67,7 +68,10 @@ export default function HomeScreen() {
       <LicenceNudge />
 
       <Card style={{ backgroundColor: t.accent, borderColor: t.accent }}>
-        <Text style={[styles.cardLabel, { color: t.onAccent }]}>Dial balance</Text>
+        <View style={styles.cardTop}>
+          <Text style={[styles.cardLabel, { color: t.onAccent }]}>Dial balance</Text>
+          <WithdrawChip />
+        </View>
         <Text style={[styles.balance, { color: t.onAccent }]}>{d ? formatDl(d.balance) : '—'}</Text>
         {d?.localCurrency && d.balanceInLocalCurrency ? (
           <Text style={[styles.cardSub, { color: t.onAccent }]}>
@@ -173,6 +177,7 @@ const styles = StyleSheet.create({
   h2: { fontSize: 18, fontWeight: '900' },
   cardLabel: { fontSize: 14, fontWeight: '700', opacity: 0.85 },
   balance: { fontSize: 34, fontWeight: '900' },
+  cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   cardSub: { fontSize: 14, fontWeight: '600', opacity: 0.9 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
 });

@@ -9,6 +9,7 @@ import { Line } from '@/components/Metric';
 import { useLauncherClearance } from '@/components/launcher';
 import { Badge, Body, Button, Card, ErrorBanner, Screen } from '@/components/ui';
 import { RecentLedger } from '@/features/wallet/RecentLedger';
+import { WithdrawChip } from '@/features/wallet/WithdrawChip';
 import { errorMessage } from '@/lib/errors';
 import { formatDl, formatMoney, humanizeEnum } from '@/lib/format';
 import { openWeb } from '@/lib/links';
@@ -18,10 +19,10 @@ import { radius, space, useTheme } from '@/theme';
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
 /**
- * Balances, payout accounts and identity verification. Moving money in or
- * out (deposits, withdrawals) still opens the web app, which carries the
- * provider redirects and the withdrawal KYC gate. Markets and P2P are not
- * in the mobile app at all.
+ * Balances, payout accounts and identity verification. Withdrawals happen
+ * here (the Withdraw button on the balance card opens /withdraw; the team
+ * pays each one). Top-ups still open the web app, which carries the
+ * provider redirects. Markets and P2P are not in the mobile app at all.
  */
 export default function WalletScreen() {
   const t = useTheme();
@@ -55,7 +56,10 @@ export default function WalletScreen() {
       {dashboard.error ? <ErrorBanner message={errorMessage(dashboard.error)} /> : null}
 
       <Card style={{ backgroundColor: t.accent, borderColor: t.accent }}>
-        <Text style={[styles.cardLabel, { color: t.onAccent }]}>Available balance</Text>
+        <View style={styles.cardTop}>
+          <Text style={[styles.cardLabel, { color: t.onAccent }]}>Available balance</Text>
+          <WithdrawChip />
+        </View>
         <Text style={[styles.balance, { color: t.onAccent }]}>{d ? formatDl(d.balance) : '—'}</Text>
         {d?.localCurrency && d.balanceInLocalCurrency ? (
           <Text style={[styles.cardSub, { color: t.onAccent }]}>
@@ -114,13 +118,11 @@ export default function WalletScreen() {
       ) : null}
 
       <Card>
-        <Text style={[styles.h2, { color: t.ink }]}>Fund or cash out</Text>
-        <Body muted>
-          Top-ups and withdrawals open securely on the Dialect Library website, using the payout
-          accounts you save here.
-        </Body>
+        <Text style={[styles.h2, { color: t.ink }]}>Top up</Text>
+        <Body muted>Top-ups open securely on the Dialect Library website.</Body>
         <Button
-          label="Fund or withdraw on the web"
+          variant="secondary"
+          label="Top up on the web"
           onPress={() => void openWeb('/dashboard?view=tokens')}
         />
       </Card>
@@ -184,6 +186,7 @@ function Action({
 const styles = StyleSheet.create({
   h2: { fontSize: 18, fontWeight: '900' },
   cardLabel: { fontSize: 14, fontWeight: '700', opacity: 0.85 },
+  cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   balance: { fontSize: 32, fontWeight: '900' },
   cardSub: { fontSize: 14, fontWeight: '600', opacity: 0.9 },
   action: {

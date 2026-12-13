@@ -6,6 +6,7 @@ import { Text, View } from 'react-native';
 import { useAuth } from '@/auth/AuthProvider';
 import { useFeedback } from '@/components/feedback';
 import { SubHeader } from '@/components/SubHeader';
+import { describeAccount as describe } from '@/features/payouts/account-label';
 import { Badge, Body, Button, Card, ErrorBanner, Screen } from '@/components/ui';
 import { api } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
@@ -15,32 +16,10 @@ import { queryKeys, usePayoutAccounts } from '@/lib/queries';
 import type { OtpRequestResult, PayoutAccount } from '@/lib/types';
 import { space, useTheme } from '@/theme';
 
-function describe(account: PayoutAccount): { title: string; detail: string } {
-  switch (account.type) {
-    case 'BANK':
-      return {
-        title: account.bankName ?? 'Bank account',
-        detail: [account.accountName, account.accountNumberMasked].filter(Boolean).join(' · '),
-      };
-    case 'MOBILE_MONEY':
-      return {
-        title: `${account.mobileMoneyNetwork ?? ''} mobile money`.trim(),
-        detail: account.mobileMoneyNumberMasked ?? '',
-      };
-    case 'STABLECOIN_WALLET':
-      return {
-        title: `${account.stablecoinAsset} on ${account.stablecoinNetwork}`,
-        detail: account.walletAddressMasked ?? '',
-      };
-    default:
-      return { title: 'Stripe', detail: account.stripePayoutsEnabled ? 'Ready' : 'Setup pending' };
-  }
-}
-
 /**
  * Saved payout accounts: set the default or delete one (each approved with
- * a code in a pull-up sheet), or add a new one. Nothing here moves money; withdrawals use these
- * accounts from the web wallet.
+ * a code in a pull-up sheet), or add a new one. Nothing here moves money; Wallet → Withdraw
+ * pays out to these accounts.
  */
 export default function PayoutAccountsScreen() {
   const t = useTheme();

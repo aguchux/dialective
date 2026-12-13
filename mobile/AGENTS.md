@@ -30,18 +30,26 @@ apply here too.
   Domain Conversation (`conversation.tsx`) and Dialect Validation
   (`validate.tsx`) mirror `DomainConversationDialog.tsx` and
   `DialectValidationDialog.tsx` the same way.
-- **Money only moves on the web.** Deposits and withdrawals open through
-  `openWeb()` in `src/lib/links.ts`. Payout accounts and identity
-  verification are native (asked for by the product owner), because neither
-  moves money: adding or deleting a payout account needs the same 6-digit
+- **Deposits stay on the web; withdrawals are native.** Top-ups open through
+  `openWeb()` in `src/lib/links.ts`. Withdrawals were brought into the app by
+  the product owner (2026-12-13): the small Withdraw button on the Home and
+  Wallet balance cards opens `withdraw.tsx`, which requests
+  `POST /wallet/withdrawals/otp` then `POST /wallet/withdrawals` against a
+  saved payout account. The rails are a Nigerian bank account, mobile money
+  in every other country, and a USDT/USDC wallet for everyone
+  (`src/features/wallet/withdraw-rules.ts`, with tests). Each request is held
+  from the balance and paid by the Dialect Library team; it is never a P2P
+  sale. The api re-checks every rule (kill switch, minimum, tasks, KYC,
+  rail switches). Payout accounts and identity
+  verification are native too: adding or deleting a payout account needs the same 6-digit
   code the web asks for, bound to exactly the fields being saved
   (`src/features/payouts/payout-rules.ts`, with tests; the OTP DTO rejects
   any other field). KYC is DLKYC only: `POST /kyc/session` with
   `source: 'app'` (api pins the self-hosted provider and signs the
   `dialectlibrary://verify-identity` return link); the result is polled from
   `GET /kyc/status`. Don't add a
-  native deposit or withdrawal without a dedicated review of the OTP, KYC and
-  ledger flows.
+  native deposit, or a withdrawal path other than `withdraw.tsx`, without a
+  dedicated review of the OTP, KYC and ledger flows.
 - **No markets or P2P.** The P2P market and trades are web-only. Don't add a
   screen, ring action or link for them. The one integration the app touches
   is WhatsApp peer phone verification (requester side only), the same check
@@ -103,6 +111,7 @@ src/app/            Expo Router routes only
   train.tsx         full-screen word/sentence training loop
   conversation.tsx  full-screen Domain Conversation loop
   validate.tsx      full-screen Dialect Validation loop
+  withdraw.tsx      withdraw to a saved bank (NG), mobile money or stablecoin account (OTP)
   scores.tsx, tokens.tsx, payout-accounts.tsx, payout-account-add.tsx,
   verify-identity.tsx, dialect.tsx, notification-settings.tsx,
   notifications.tsx, profile-edit.tsx, phone.tsx, security.tsx, delete-account.tsx
@@ -113,7 +122,7 @@ src/lib/            api client, token store, errors, types, queries, format, lin
 src/features/training/  recorder hook, upload, QRAC sheet, shared task UI, pure rules + tests
 src/features/recordings/  shared recording list with playback (Recordings, Scores)
 src/features/licence/  VDCL rules + tests (consent wording mirrors the web), nudge card, certificate sharing
-src/features/wallet/    ledger list ("smart table"), ledger labels and filter chips + tests
+src/features/wallet/    ledger list ("smart table"), ledger labels and filter chips, withdraw rules + tests, Withdraw chip
 src/features/payouts/   payout-account rules + tests
 src/features/phone/     WhatsApp peer verification
 src/features/profile/   avatar pick + upload

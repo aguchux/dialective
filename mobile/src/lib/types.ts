@@ -278,6 +278,8 @@ export interface PublicSettings {
   isStripePayoutsEnabled?: boolean;
   isPlatformPayoutEnabled?: boolean;
   isCryptoWithdrawalsEnabled?: boolean;
+  withdrawalsEnabled?: boolean;
+  withdrawalsDisabledMessage?: string | null;
   allowedWithdrawalCurrencies?: string | null;
   allowedWithdrawalNetworks?: string | null;
   isKycRequiredForWithdrawals?: boolean;

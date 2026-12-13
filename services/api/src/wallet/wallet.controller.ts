@@ -108,7 +108,6 @@ import { TokenomicsService } from '../tokenomics/tokenomics.service';
 /** Resolved negative KYC verdicts -- always block withdrawal, unlike
  * NOT_STARTED/IN_PROGRESS/IN_REVIEW which just mean no verdict yet. */
 
-
 // Course completion bonuses fold into "training earnings" everywhere this
 // list is used -- see trainer-report.service.ts's identical comment. Keep
 // this in sync with that file's EARNING_ENTRY_TYPES; both independently
@@ -2357,10 +2356,25 @@ export class WalletController {
       return payoutAccount;
     }
 
-    if (!(await this.platformSettings.isFlutterwavePayoutsEnabled())) {
+    // BANK / MOBILE_MONEY. Two ways to pay one: Flutterwave (admin submits
+    // it to the provider) or by hand (admin sends the money and marks it
+    // paid via resolveWithdrawal). A free-entry account (provider 'manual')
+    // can only be paid by hand, so it needs Bank Transfer payouts on; a
+    // Flutterwave-verified account can be paid either way, so it is allowed
+    // while either rail is on. The Flutterwave country/currency allowlists
+    // apply only when Flutterwave is the rail that will pay it.
+    const [flutterwaveOn, platformPayoutOn] = await Promise.all([
+      this.platformSettings.isFlutterwavePayoutsEnabled(),
+      this.platformSettings.isPlatformPayoutEnabled(),
+    ]);
+    const manualAccount = payoutAccount.provider === 'manual';
+    if (manualAccount ? !platformPayoutOn : !flutterwaveOn && !platformPayoutOn) {
       throw new UnprocessableEntityException('Fiat withdrawals are currently disabled');
     }
     await this.validateCommonWithdrawalRequirements(userId, tokenAmount);
+    if (manualAccount || !flutterwaveOn) {
+      return payoutAccount;
+    }
 
     const [allowedCurrencies, allowedCountries] = await Promise.all([
       this.platformSettings.getAllowedFlutterwaveCurrencies(),

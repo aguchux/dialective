@@ -124,6 +124,7 @@ function RootNavigator() {
         <Stack.Screen name="tokens" />
         <Stack.Screen name="transactions" />
         <Stack.Screen name="earnings-history" />
+        <Stack.Screen name="withdraw" />
         <Stack.Screen name="payout-accounts" />
         <Stack.Screen name="payout-account-add" />
         <Stack.Screen name="verify-identity" />
