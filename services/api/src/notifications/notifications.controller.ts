@@ -11,12 +11,14 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { Role } from '@dialectiva/db';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { AccessTokenClaims } from '../auth/jwt.util';
 import { JwtAuthGuard } from '../auth/strategies/jwt-auth.guard';
+import { UserThrottlerGuard } from '../common/guards/user-throttler.guard';
 import { CreateSystemUpdateDto } from './dto/create-system-update.dto';
 import { RegisterPushDeviceDto, UnregisterPushDeviceDto } from './dto/register-push-device.dto';
 import { UpdateSystemUpdateDto } from './dto/update-system-update.dto';
@@ -54,6 +56,8 @@ export class NotificationsController {
   // Mobile app: register this device's Expo push token for the signed-in
   // trainer. Idempotent; re-registering moves the token to the caller.
   @Put('push-devices')
+  @UseGuards(UserThrottlerGuard)
+  @Throttle({ default: { limit: 30, ttl: 60 * 60 * 1000 } })
   registerPushDevice(@CurrentUser() user: AccessTokenClaims, @Body() dto: RegisterPushDeviceDto) {
     return this.push.registerDevice(user.sub, dto);
   }

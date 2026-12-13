@@ -42,7 +42,8 @@ function setup(
     emailVerificationToken: { create: jest.fn(), findUnique: jest.fn(), update: jest.fn() },
     passwordResetToken: { create: jest.fn(), findUnique: jest.fn(), update: jest.fn() },
     otpCode: { findUnique: jest.fn(), update: jest.fn() },
-    refreshToken: { create: jest.fn(), updateMany: jest.fn() },
+    refreshToken: { create: jest.fn(), updateMany: jest.fn(), findUnique: jest.fn() },
+    pushDevice: { deleteMany: jest.fn() },
     manualPhoneVerificationRequest: {
       findFirst: jest.fn(),
       findUnique: jest.fn(),
@@ -1407,6 +1408,7 @@ describe('AuthService account closure', () => {
       where: { userId: 'user-1', revokedAt: null },
       data: { revokedAt: expect.any(Date) },
     });
+    expect(prisma.pushDevice.deleteMany).toHaveBeenCalledWith({ where: { userId: 'user-1' } });
   });
 
   it('closeAccount does not touch the user row when OTP verification fails', async () => {
@@ -1745,5 +1747,40 @@ describe('AuthService.listUsers search', () => {
     await service.listUsers({});
 
     expect(prisma.user.findMany.mock.calls[0][0].where.OR).toBeUndefined();
+  });
+});
+
+describe('AuthService.logout', () => {
+  it('drops the signed-out device push token, scoped to the token owner, then revokes the family', async () => {
+    const { service, prisma } = setup();
+    prisma.refreshToken.findUnique.mockResolvedValue({
+      userId: 'user-1',
+      familyId: 'fam-1',
+      revokedAt: null,
+    });
+
+    await service.logout('refresh-token', 'ExponentPushToken[abcdefghij]');
+
+    expect(prisma.pushDevice.deleteMany).toHaveBeenCalledWith({
+      where: { token: 'ExponentPushToken[abcdefghij]', userId: 'user-1' },
+    });
+    expect(prisma.refreshToken.updateMany).toHaveBeenCalledWith({
+      where: { familyId: 'fam-1', revokedAt: null },
+      data: { revokedAt: expect.any(Date) },
+    });
+  });
+
+  it('still drops the push token on a repeat logout, without touching the family', async () => {
+    const { service, prisma } = setup();
+    prisma.refreshToken.findUnique.mockResolvedValue({
+      userId: 'user-1',
+      familyId: 'fam-1',
+      revokedAt: new Date(),
+    });
+
+    await service.logout('refresh-token', 'ExponentPushToken[abcdefghij]');
+
+    expect(prisma.pushDevice.deleteMany).toHaveBeenCalled();
+    expect(prisma.refreshToken.updateMany).not.toHaveBeenCalled();
   });
 });

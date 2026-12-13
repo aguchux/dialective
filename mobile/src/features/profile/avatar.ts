@@ -32,14 +32,9 @@ export async function pickAndUploadAvatar(): Promise<PublicUser | null> {
   const bytes = await new File(asset.uri).bytes();
   const put = await fetch(upload.uploadUrl, {
     method: 'PUT',
-    headers: {
-      'Content-Type': contentType,
-      // The URL is signed with ACL public-read, and Spaces only applies it
-      // when the matching header is sent; without it the photo is stored
-      // private and every avatar URL returns 403 (same lesson as
-      // frontend/components/trainer/TestimonyDialog.tsx).
-      'x-amz-acl': 'public-read',
-    },
+    // The upload lands private; the api makes it public once it has
+    // checked the type and size (PUT /auth/me/avatar).
+    headers: { 'Content-Type': contentType },
     body: bytes,
   });
   if (!put.ok) throw new Error('The photo upload failed. Please try again.');

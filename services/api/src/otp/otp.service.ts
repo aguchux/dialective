@@ -261,7 +261,13 @@ export class OtpService {
     contextHash?: string;
   }) {
     const row = await this.loadAndValidate(params);
-    await this.prisma.otpCode.update({ where: { id: row.id }, data: { consumedAt: new Date() } });
+    // Conditional on consumedAt still being null, so two concurrent
+    // requests carrying the same code cannot both succeed.
+    const claimed = await this.prisma.otpCode.updateMany({
+      where: { id: row.id, consumedAt: null },
+      data: { consumedAt: new Date() },
+    });
+    if (claimed.count === 0) throw new UnauthorizedException('Invalid or expired code');
     return row;
   }
 
@@ -301,11 +307,15 @@ export class OtpService {
       throw new UnauthorizedException('This code was issued for a different transaction');
     }
 
+    // Every guess spends one attempt before the comparison, claimed
+    // atomically against the cap, so parallel guesses cannot exceed
+    // maxAttempts between the read above and the increment.
+    const spent = await this.prisma.otpCode.updateMany({
+      where: { id: row.id, attempts: { lt: row.maxAttempts } },
+      data: { attempts: { increment: 1 } },
+    });
+    if (spent.count === 0) throw invalid();
     if (hashOtpCode(params.code) !== row.codeHash) {
-      await this.prisma.otpCode.update({
-        where: { id: row.id },
-        data: { attempts: { increment: 1 } },
-      });
       throw invalid();
     }
 

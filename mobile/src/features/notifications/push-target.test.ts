@@ -17,6 +17,22 @@ test('https URLs open as-is', () => {
   );
 });
 
+test('https URLs off the allowed hosts are ignored', () => {
+  for (const href of [
+    'https://evil.example/login',
+    'https://dialectlibrary.com.evil.example/x',
+    'https://user@evil.example',
+    'https://evil-dialectlibrary.com/x',
+  ]) {
+    assert.equal(pushTargetUrl(href, WEB), null, href);
+  }
+  assert.equal(pushTargetUrl('https://wa.me/447424448030', WEB), 'https://wa.me/447424448030');
+  assert.equal(
+    pushTargetUrl('https://dialectlibrary.com/faq', WEB),
+    'https://dialectlibrary.com/faq',
+  );
+});
+
 test('anything else is ignored', () => {
   for (const href of [
     null,

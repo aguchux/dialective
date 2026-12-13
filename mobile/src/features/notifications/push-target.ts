@@ -1,15 +1,22 @@
+// Hosts a notification may open, the same closed set the DYK notices and
+// the support assistant allow: our own sites, WhatsApp support and YouTube.
+const ALLOWED_HOSTS =
+  /^(?:[a-z0-9-]+\.)*dialectlibrary\.com$|^wa\.me$|^(?:www\.)?youtube\.com$|^youtu\.be$/;
+
 /**
  * Turns a push notification's `href` (copied from SystemUpdate.href: an app
- * path like `/learn/slug`, or an http(s) URL an admin typed) into the URL to
- * open on tap. Only https URLs and site paths are opened; anything else is
- * ignored so a malformed payload can't open an arbitrary scheme.
+ * path like `/learn/slug`, or an https URL an admin typed) into the URL to
+ * open on tap. Only site paths and https URLs on an allowed host are opened;
+ * anything else is ignored, so a malformed or hostile payload can neither
+ * open an arbitrary scheme nor send a trainer to a look-alike site.
  */
 export function pushTargetUrl(href: unknown, webBaseUrl: string): string | null {
   if (typeof href !== 'string') return null;
   const value = href.trim();
   if (!value) return null;
   if (value.startsWith('/') && !value.startsWith('//')) return `${webBaseUrl}${value}`;
-  if (/^https:\/\/[^\s/]+/i.test(value)) return value;
+  const match = /^https:\/\/([^\s/?#:@]+)(?:[/?#]|$)/i.exec(value);
+  if (match && ALLOWED_HOSTS.test(match[1]!.toLowerCase())) return value;
   return null;
 }
 

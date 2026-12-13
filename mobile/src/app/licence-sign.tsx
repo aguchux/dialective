@@ -22,9 +22,13 @@ import { space, useTheme } from '@/theme';
  * cannot be signed. Once signed, the system countersigns straight away and
  * the licence is in force, with its certificate ready to share.
  */
+
+const VERSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export default function LicenceSignScreen() {
   const t = useTheme();
-  const { versionId } = useLocalSearchParams<{ versionId: string }>();
+  const params = useLocalSearchParams<{ versionId: string }>();
+  // Arrives from a deep link, so only an id-shaped value reaches an API path.
+  const versionId = VERSION_ID.test(params.versionId ?? '') ? params.versionId : undefined;
   const { user } = useAuth();
   const feedback = useFeedback();
   const queryClient = useQueryClient();

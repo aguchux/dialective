@@ -63,7 +63,10 @@ function setup(opts: { provider?: string; flutterwave?: boolean; platform?: bool
         ),
     },
     ledgerEntry: { create: jest.fn().mockResolvedValue({}) },
-    otpCode: { update: jest.fn().mockResolvedValue({}) },
+    otpCode: {
+      update: jest.fn().mockResolvedValue({}),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+    },
     $transaction: undefined as unknown as (input: unknown) => Promise<unknown>,
   };
   prisma.$transaction = jest.fn(async (input: unknown) => {
@@ -157,5 +160,36 @@ describe('WalletController.createWithdrawal to a hand-paid bank or mobile money 
     await expect(controller.createWithdrawal(req, body as never)).rejects.toThrow(
       'Fiat withdrawals are currently disabled',
     );
+  });
+
+  it('refuses a payout method that does not match the account type', async () => {
+    const { controller, prisma } = setup();
+
+    await expect(
+      controller.createWithdrawal(req, { ...body, payoutMethod: 'CRYPTO_SAVED' } as never),
+    ).rejects.toThrow('This payout account is paid by BANK');
+    expect(prisma.withdrawalRequest.create).not.toHaveBeenCalled();
+  });
+
+  it('refuses a code another request already consumed, before any debit', async () => {
+    const { controller, prisma } = setup();
+    prisma.otpCode.updateMany.mockResolvedValueOnce({ count: 0 });
+
+    await expect(controller.createWithdrawal(req, body as never)).rejects.toThrow(
+      'Invalid or expired code',
+    );
+    expect(prisma.wallet.updateMany).not.toHaveBeenCalled();
+    expect(prisma.withdrawalRequest.create).not.toHaveBeenCalled();
+  });
+
+  it('writes no request or ledger row when the balance does not cover it', async () => {
+    const { controller, prisma } = setup();
+    prisma.wallet.updateMany.mockResolvedValueOnce({ count: 0 });
+
+    await expect(controller.createWithdrawal(req, body as never)).rejects.toThrow(
+      'Insufficient balance',
+    );
+    expect(prisma.withdrawalRequest.create).not.toHaveBeenCalled();
+    expect(prisma.ledgerEntry.create).not.toHaveBeenCalled();
   });
 });

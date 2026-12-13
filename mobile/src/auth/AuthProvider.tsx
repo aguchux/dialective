@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 
-import { unregisterFromPush } from '../features/notifications/push';
+import { devicePushToken, unregisterFromPush } from '../features/notifications/push';
 import { api, getRefreshToken, setSessionExpiredHandler, setSessionTokens } from '../lib/api';
 import { ApiError } from '../lib/errors';
 import { clearTokens, loadTokens, saveTokens } from '../lib/token-store';
@@ -166,13 +166,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
+    const pushToken = await devicePushToken();
     // Needs the access token, so it goes before /auth/logout.
-    await unregisterFromPush();
+    await unregisterFromPush(pushToken);
     const refreshToken = getRefreshToken();
-    // Revokes the whole refresh-token family server-side. Best effort: the
+    // Revokes the whole refresh-token family server-side, and removes this
+    // device's push token even if the call above could not. Best effort: the
     // local session is cleared regardless so the user is never stuck.
     if (refreshToken) {
-      await api.post<void>('/auth/logout', { refreshToken }, false).catch(() => undefined);
+      await api
+        .post<void>('/auth/logout', { refreshToken, ...(pushToken ? { pushToken } : {}) }, false)
+        .catch(() => undefined);
     }
     await clearTokens();
     resetToSignedOut();
@@ -181,9 +185,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const applyUser = useCallback((next: PublicUser) => setUser(next), []);
 
   const endLocalSession = useCallback(async () => {
-    // The access token still works for a few minutes after the account is
-    // closed, so the device's push token can still be removed.
-    await unregisterFromPush();
+    // The server already removed every push token of a closed account; this
+    // just forgets the local copy.
+    await unregisterFromPush(await devicePushToken());
     await clearTokens();
     resetToSignedOut();
   }, [resetToSignedOut]);

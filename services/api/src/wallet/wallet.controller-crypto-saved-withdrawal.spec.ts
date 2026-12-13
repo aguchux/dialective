@@ -64,7 +64,10 @@ function setup(overrides?: { payoutAccount?: Record<string, unknown> | null }) {
         ),
     },
     ledgerEntry: { create: jest.fn().mockResolvedValue({}) },
-    otpCode: { update: jest.fn().mockResolvedValue({}) },
+    otpCode: {
+      update: jest.fn().mockResolvedValue({}),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+    },
     $transaction: undefined as unknown as (input: unknown) => Promise<unknown>,
   };
   prisma.$transaction = jest.fn(async (input: unknown) => {

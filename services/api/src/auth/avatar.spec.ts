@@ -49,6 +49,7 @@ describe('AuthService avatars', () => {
   const storage = {
     createPresignedUploadUrl: jest.fn(),
     getObjectMetadata: jest.fn(),
+    makeObjectPublic: jest.fn().mockResolvedValue(undefined),
     deleteObject: jest.fn(),
   };
   let service: AuthService;
@@ -74,7 +75,7 @@ describe('AuthService avatars', () => {
     process.env = env;
   });
 
-  it('issues a public-read upload URL for a server-generated key under the caller prefix', async () => {
+  it('issues a private upload URL for a server-generated key under the caller prefix', async () => {
     storage.createPresignedUploadUrl.mockResolvedValue({
       url: 'https://signed',
       key: 'ignored',
@@ -87,7 +88,6 @@ describe('AuthService avatars', () => {
       'test-marketing',
       result.key,
       'image/png',
-      true,
     );
   });
 
@@ -117,6 +117,7 @@ describe('AuthService avatars', () => {
     );
     expect(storage.deleteObject).toHaveBeenCalledTimes(2);
     expect(prisma.user.update).not.toHaveBeenCalled();
+    expect(storage.makeObjectPublic).not.toHaveBeenCalled();
   });
 
   it('rejects a key that was never uploaded', async () => {
@@ -134,6 +135,7 @@ describe('AuthService avatars', () => {
 
     const user = await service.setAvatar(USER_ID, key);
 
+    expect(storage.makeObjectPublic).toHaveBeenCalledWith('test-marketing', key);
     expect(prisma.user.update).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: USER_ID }, data: { avatarKey: key } }),
     );

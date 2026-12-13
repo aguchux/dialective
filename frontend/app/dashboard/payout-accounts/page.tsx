@@ -16,8 +16,10 @@ import { ActionButton } from '@/components/ui/ActionButton';
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from '@/components/ui/Dialog';
 import { SearchableSelect } from '@/components/ui/SearchableSelect';
 import { DeletePayoutAccountDialog } from '@/components/wallet/DeletePayoutAccountDialog';
+import { SetDefaultPayoutAccountDialog } from '@/components/wallet/SetDefaultPayoutAccountDialog';
 import {
   normalizeErrorMessage,
+  type PayoutAccount,
   useCreatePayoutAccountMutation,
   useCreateStripePayoutOnboardingLinkMutation,
   useGetCountriesQuery,
@@ -26,7 +28,6 @@ import {
   useListPayoutAccountsQuery,
   useRefreshStripePayoutAccountStatusMutation,
   useRequestPayoutAccountSetupOtpMutation,
-  useUpdatePayoutAccountMutation,
 } from '@/store/api';
 
 const STABLECOIN_ASSETS = ['USDT', 'USDC'] as const;
@@ -112,7 +113,6 @@ export default function PayoutAccountsPage() {
     skip: status !== 'authenticated',
   });
   const { data: publicSettings } = useGetPublicClientSettingsQuery();
-  const [updateAccount] = useUpdatePayoutAccountMutation();
   const [createOnboardingLink, { isLoading: isCreatingLink }] =
     useCreateStripePayoutOnboardingLinkMutation();
   const [refreshStatus, { isLoading: isRefreshing }] =
@@ -121,15 +121,10 @@ export default function PayoutAccountsPage() {
   const [deletingAccount, setDeletingAccount] = useState<{ id: string; label: string } | null>(
     null,
   );
-
-  async function handleSetDefault(id: string) {
-    setRowError(null);
-    try {
-      await updateAccount({ id, isDefault: true }).unwrap();
-    } catch (err) {
-      setRowError(normalizeErrorMessage(err, 'Unable to set this account as default.'));
-    }
-  }
+  const [defaultingAccount, setDefaultingAccount] = useState<{
+    id: string;
+    label: string;
+  } | null>(null);
 
   async function handleContinueStripeOnboarding(id: string) {
     setRowError(null);
@@ -277,7 +272,9 @@ export default function PayoutAccountsPage() {
               {!account.isDefault && (
                 <button
                   className={secondaryButtonClass}
-                  onClick={() => handleSetDefault(account.id)}
+                  onClick={() =>
+                    setDefaultingAccount({ id: account.id, label: accountLabel(account) })
+                  }
                   type="button"
                 >
                   Set as default
@@ -285,19 +282,7 @@ export default function PayoutAccountsPage() {
               )}
               <button
                 className={secondaryButtonClass}
-                onClick={() =>
-                  setDeletingAccount({
-                    id: account.id,
-                    label:
-                      account.type === 'BANK'
-                        ? (account.bankName ?? account.bankCode ?? 'this bank account')
-                        : account.type === 'MOBILE_MONEY'
-                          ? (account.mobileMoneyNumberMasked ?? 'this mobile money account')
-                          : account.type === 'STABLECOIN_WALLET'
-                            ? (account.walletAddressMasked ?? 'this wallet')
-                            : 'this Stripe Connect account',
-                  })
-                }
+                onClick={() => setDeletingAccount({ id: account.id, label: accountLabel(account) })}
                 type="button"
               >
                 Delete
@@ -320,6 +305,12 @@ export default function PayoutAccountsPage() {
             StablecoinNetwork[] | null) ?? STABLECOIN_NETWORKS
         }
       />
+      {defaultingAccount && (
+        <SetDefaultPayoutAccountDialog
+          account={defaultingAccount}
+          onClose={() => setDefaultingAccount(null)}
+        />
+      )}
       {deletingAccount && (
         <DeletePayoutAccountDialog
           account={deletingAccount}
@@ -1123,4 +1114,13 @@ function ProviderCard({
       <ArrowRight className="ml-auto mt-2 size-4 shrink-0 text-muted" aria-hidden="true" />
     </button>
   );
+}
+
+/** How a payout account is named in the confirm dialogs. */
+function accountLabel(account: PayoutAccount): string {
+  if (account.type === 'BANK') return account.bankName ?? account.bankCode ?? 'this bank account';
+  if (account.type === 'MOBILE_MONEY')
+    return account.mobileMoneyNumberMasked ?? 'this mobile money account';
+  if (account.type === 'STABLECOIN_WALLET') return account.walletAddressMasked ?? 'this wallet';
+  return 'this Stripe Connect account';
 }

@@ -241,7 +241,7 @@ The authenticated trainer dashboard runs all training — single words and multi
 
 **Token model (`services/api/src/auth/`):**
 
-- **Access token** — short-lived (`ACCESS_TOKEN_TTL`, default 15m) JWT signed with `JWT_ACCESS_SECRET`, verified statelessly by `JwtAuthGuard`. Carries `sub`, `email`, `role`.
+- **Access token** — short-lived (`ACCESS_TOKEN_TTL`, default 15m) JWT signed with `JWT_ACCESS_SECRET`, verified statelessly by `JwtAuthGuard`. Carries `sub`, `email`, `role` and `typ: 'access'`. Other short-lived JWTs signed with the same secret (KYC handoff, word-validation presentment) carry their own `typ`, and `verifyAccessToken` refuses any `typ` other than `access`, so they can never authenticate a request; give any new token on this secret its own `typ`.
 - **Refresh token** — opaque random value, only its SHA-256 hash stored, 30-day TTL. **Rotation-on-use**: every `POST /auth/refresh` issues a new refresh token and revokes the presented one, chained via `familyId`. A revoked token presented again (replay) revokes the entire family. Don't change refresh tokens to non-rotating without discussing the security tradeoff.
 - **Logout** revokes the entire refresh-token family (idempotent). Resetting a password revokes all of that user's active refresh-token families.
 
@@ -562,8 +562,9 @@ the Voice Dataset Contributor Licence (VDCL: coverage of new recordings via
 `/vdcl/readiness`'s `coverage`, update-and-sign with the emailed code, which the
 system countersigns at once, and certificate/PDF download and share with a
 `/vdcl/versions/:id/share` verification link),
-payout accounts (OTP-gated add and delete, the same as the web; set-default is
-OTP-gated in the app via `POST /payout-accounts/:id/default{,/otp}`), security,
+payout accounts (OTP-gated add, delete and set-default, the same as the web;
+set-default is `POST /payout-accounts/:id/default{,/otp}`, and there is no
+other way to change it), security,
 and in-app account closure (`/auth/me/close` deactivates and marks the
 account CLOSED; by decision nothing is deleted and there is no purge job). Deposits
 open the web app. Withdrawals are native (`withdraw.tsx`: a saved Nigerian bank

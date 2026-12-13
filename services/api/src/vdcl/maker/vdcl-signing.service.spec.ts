@@ -24,7 +24,7 @@ describe('VdclSigningService', () => {
     } = {},
   ) {
     const tx = {
-      otpCode: { update: jest.fn().mockResolvedValue({}) },
+      otpCode: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
       vdclVersion: {
         updateMany: jest.fn().mockResolvedValue({ count: opts.claimCount ?? 1 }),
         findUniqueOrThrow: jest.fn().mockResolvedValue({
@@ -68,15 +68,13 @@ describe('VdclSigningService', () => {
         ),
       },
       user: {
-        findUniqueOrThrow: jest
-          .fn()
-          .mockResolvedValue(
-            opts.user ?? {
-              email: 'c@example.com',
-              kycStatus: KycStatus.APPROVED,
-              status: 'ACTIVE',
-            },
-          ),
+        findUniqueOrThrow: jest.fn().mockResolvedValue(
+          opts.user ?? {
+            email: 'c@example.com',
+            kycStatus: KycStatus.APPROVED,
+            status: 'ACTIVE',
+          },
+        ),
       },
       $transaction: jest.fn((fn: (t: unknown) => Promise<unknown>) => fn(tx)),
     };
@@ -368,8 +366,8 @@ describe('VdclSigningService', () => {
       // live, are both worse than failing.
       const { service, tx } = makeService();
       await service.sign(signArgs);
-      expect(tx.otpCode.update).toHaveBeenCalledWith({
-        where: { id: 'otp-row-1' },
+      expect(tx.otpCode.updateMany).toHaveBeenCalledWith({
+        where: { id: 'otp-row-1', consumedAt: null },
         data: { consumedAt: expect.any(Date) },
       });
     });

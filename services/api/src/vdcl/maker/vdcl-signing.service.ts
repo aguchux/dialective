@@ -4,6 +4,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { KycStatus, VdclVersionStatus } from '@dialectiva/db';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -250,7 +251,11 @@ export class VdclSigningService {
 
     const now = new Date();
     const signed = await this.prisma.$transaction(async (tx) => {
-      await tx.otpCode.update({ where: { id: otpRow.id }, data: { consumedAt: now } });
+      const otpClaimed = await tx.otpCode.updateMany({
+        where: { id: otpRow.id, consumedAt: null },
+        data: { consumedAt: now },
+      });
+      if (otpClaimed.count === 0) throw new UnauthorizedException('Invalid or expired code');
 
       // Guarded on the status the check above read, so two concurrent
       // submissions cannot both land a signature.

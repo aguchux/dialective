@@ -58,8 +58,8 @@ export default function DeleteAccountScreen() {
         <Body muted>• deactivates the account and marks it closed.</Body>
         {balance > 0 ? (
           <Body style={{ color: t.danger, fontWeight: '700' }}>
-            You still have {formatDl(balance)} in your wallet. Withdraw it on the website before
-            closing your account.
+            You still have {formatDl(balance)} in your wallet. Withdraw it (Wallet → Withdraw)
+            before closing your account.
           </Body>
         ) : null}
       </Card>

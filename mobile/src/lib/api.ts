@@ -13,10 +13,16 @@ export interface RequestOptions {
 }
 
 let tokens: StoredTokens | null = null;
-let refreshInFlight: Promise<boolean> | null = null;
+let refreshInFlight: Promise<RefreshOutcome> | null = null;
 let onSessionExpired: (() => void) | null = null;
+// Bumped whenever the session is replaced (sign-in, sign-out). A refresh that
+// started under an older session must not write its tokens back.
+let sessionEpoch = 0;
+
+type RefreshOutcome = 'refreshed' | 'expired' | 'transient';
 
 export function setSessionTokens(next: StoredTokens | null) {
+  sessionEpoch += 1;
   tokens = next;
 }
 
@@ -70,34 +76,46 @@ async function send(path: string, options: RequestOptions, withAuth: boolean) {
  * WHOLE family -- so two screens that 401 at the same moment must share one
  * refresh call, never each fire their own with the same token.
  */
-export function refreshSession(): Promise<boolean> {
+function refreshSession(): Promise<RefreshOutcome> {
   if (refreshInFlight) return refreshInFlight;
   const presented = tokens?.refreshToken;
-  if (!presented) return Promise.resolve(false);
+  if (!presented) return Promise.resolve('expired');
+  const epoch = sessionEpoch;
 
-  refreshInFlight = (async () => {
+  refreshInFlight = (async (): Promise<RefreshOutcome> => {
     try {
       const response = await fetch(buildUrl('/auth/refresh'), {
         method: 'POST',
         headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
         body: JSON.stringify({ refreshToken: presented }),
       });
+      // Signed out or signed in as someone else meanwhile: drop the result.
+      if (epoch !== sessionEpoch) return 'expired';
       if (response.status === 401 || response.status === 403) {
         await expireSession();
-        return false;
+        return 'expired';
       }
-      if (!response.ok) return false; // transient (5xx/maintenance): keep the session
+      if (!response.ok) return 'transient'; // 5xx/maintenance: keep the session
       const next = (await response.json()) as StoredTokens;
+      if (epoch !== sessionEpoch) return 'expired';
       tokens = { accessToken: next.accessToken, refreshToken: next.refreshToken };
       await saveTokens(tokens);
-      return true;
+      return 'refreshed';
     } catch {
-      return false; // offline: keep the session, the caller surfaces the error
+      return 'transient'; // offline: keep the session, the caller surfaces the error
     } finally {
       refreshInFlight = null;
     }
   })();
   return refreshInFlight;
+}
+
+/** Thrown when the session could not be renewed for a temporary reason (offline, api down). */
+export class SessionUnavailableError extends Error {
+  constructor() {
+    super('Network error. Check your connection and try again.');
+    this.name = 'SessionUnavailableError';
+  }
 }
 
 async function expireSession() {
@@ -111,8 +129,11 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   let response = await send(path, options, withAuth);
 
   if (response.status === 401 && withAuth && tokens) {
-    const refreshed = await refreshSession();
-    if (refreshed) response = await send(path, options, withAuth);
+    const outcome = await refreshSession();
+    if (outcome === 'refreshed') response = await send(path, options, withAuth);
+    // Not the user's fault, and the stored session may still be good: report
+    // it as unavailable rather than as the 401, which would sign them out.
+    else if (outcome === 'transient') throw new SessionUnavailableError();
   }
 
   const data = await parseBody(response);

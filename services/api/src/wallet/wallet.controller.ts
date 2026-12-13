@@ -2300,12 +2300,25 @@ export class WalletController {
     userId: string,
     tokenAmount: number,
     payoutAccountId: string,
+    payoutMethod: string | undefined,
   ) {
     const payoutAccount = await this.prisma.payoutAccount.findUnique({
       where: { id: payoutAccountId },
     });
     if (!payoutAccount || payoutAccount.userId !== userId) {
       throw new NotFoundException('Payout account not found');
+    }
+    // The method must be the one this account type pays through; a mismatch
+    // (e.g. CRYPTO_SAVED with a bank account) would otherwise reach the
+    // snapshot code with the wrong fields and fail as a 500.
+    const expectedMethod = {
+      [PayoutAccountType.BANK]: 'BANK',
+      [PayoutAccountType.MOBILE_MONEY]: 'MOBILE_MONEY',
+      [PayoutAccountType.STRIPE_CONNECT]: 'STRIPE',
+      [PayoutAccountType.STABLECOIN_WALLET]: 'CRYPTO_SAVED',
+    }[payoutAccount.type];
+    if (payoutMethod !== expectedMethod) {
+      throw new BadRequestException(`This payout account is paid by ${expectedMethod}`);
     }
 
     if (payoutAccount.type === PayoutAccountType.STRIPE_CONNECT) {
@@ -2468,6 +2481,7 @@ export class WalletController {
         req.user.sub,
         body.tokenAmount,
         body.payoutAccountId!,
+        body.payoutMethod,
       );
       const contextHash = fiatWithdrawalContextHash({
         tokenAmount: body.tokenAmount,
@@ -2528,6 +2542,7 @@ export class WalletController {
         req.user.sub,
         body.tokenAmount,
         body.payoutAccountId!,
+        body.payoutMethod,
       );
       otpRow = await this.otp.verifyWithoutConsuming({
         otpRequestId: body.otpRequestId,
@@ -2640,12 +2655,27 @@ export class WalletController {
     // either debit lands, because the balance>=amount condition is
     // evaluated atomically by Postgres as part of the row lock/update, not
     // read separately beforehand.
-    const [debit] = await this.prisma.$transaction([
-      this.prisma.wallet.updateMany({
+    // Interactive transaction so every step can abort the whole thing:
+    // the OTP is claimed only if it is still unconsumed (two concurrent
+    // requests with one code cannot both pass), and an insufficient balance
+    // rolls back the request and ledger rows instead of deleting them after
+    // the fact (the ledger is append-only).
+    await this.prisma.$transaction(async (tx) => {
+      const claimed = await tx.otpCode.updateMany({
+        where: { id: otpRow.id, consumedAt: null },
+        data: { consumedAt: new Date() },
+      });
+      if (claimed.count === 0) {
+        throw new UnauthorizedException('Invalid or expired code');
+      }
+      const debit = await tx.wallet.updateMany({
         where: { id: wallet.id, balance: { gte: body.tokenAmount } },
         data: { balance: { decrement: body.tokenAmount } },
-      }),
-      this.prisma.withdrawalRequest.create({
+      });
+      if (debit.count === 0) {
+        throw new UnprocessableEntityException('Insufficient balance');
+      }
+      await tx.withdrawalRequest.create({
         data: {
           id: withdrawalId,
           walletId: wallet.id,
@@ -2672,34 +2702,16 @@ export class WalletController {
           ...(fiatConversion ?? {}),
           ...fiatSnapshot,
         },
-      }),
-      this.prisma.ledgerEntry.create({
+      });
+      await tx.ledgerEntry.create({
         data: {
           walletId: wallet.id,
           type: 'WITHDRAWAL',
           amount: -body.tokenAmount,
           reference: withdrawalId,
         },
-      }),
-      this.prisma.otpCode.update({ where: { id: otpRow.id }, data: { consumedAt: new Date() } }),
-    ]);
-
-    if (debit.count === 0) {
-      // Nothing was decremented -- balance was insufficient. Prisma
-      // transactions don't support conditional rollback mid-array, so the
-      // WithdrawalRequest/LedgerEntry/OtpCode writes above still happened;
-      // undo the withdrawal/ledger rows explicitly rather than leaving a
-      // phantom pending request. The OTP stays consumed deliberately (not
-      // rolled back) -- a code is single-use regardless of whether the
-      // underlying withdrawal succeeded, so a failed attempt can't be
-      // retried with the same code (forces a fresh /otp request, which
-      // re-validates the minimum-withdrawal/context correctly for a retry).
-      await this.prisma.$transaction([
-        this.prisma.withdrawalRequest.delete({ where: { id: withdrawalId } }),
-        this.prisma.ledgerEntry.deleteMany({ where: { reference: withdrawalId } }),
-      ]);
-      throw new UnprocessableEntityException('Insufficient balance');
-    }
+      });
+    });
 
     return { withdrawalId, status: WithdrawalStatus.PENDING };
   }

@@ -4832,8 +4832,19 @@ export const dialectivaApi = createApi({
         body,
       }),
     }),
-    updatePayoutAccount: builder.mutation<PayoutAccount, { id: string; isDefault: boolean }>({
-      query: ({ id, ...body }) => ({ url: `/payout-accounts/${id}`, method: 'PATCH', body }),
+    // Switching the default is OTP-gated (bound to the account id), the same
+    // as delete -- the default decides where money is sent.
+    requestPayoutAccountDefaultOtp: builder.mutation<
+      { otpRequestId: string; expiresInSeconds: number },
+      string
+    >({
+      query: (id) => ({ url: `/payout-accounts/${id}/default/otp`, method: 'POST' }),
+    }),
+    setDefaultPayoutAccount: builder.mutation<
+      PayoutAccount,
+      { id: string; otpRequestId: string; code: string }
+    >({
+      query: ({ id, ...body }) => ({ url: `/payout-accounts/${id}/default`, method: 'POST', body }),
       invalidatesTags: ['PayoutAccounts'],
     }),
     createStripePayoutOnboardingLink: builder.mutation<{ onboardingUrl: string }, string>({
@@ -7201,7 +7212,8 @@ export const {
   useRequestPayoutAccountSetupOtpMutation,
   useCreateStripePayoutOnboardingLinkMutation,
   useRefreshStripePayoutAccountStatusMutation,
-  useUpdatePayoutAccountMutation,
+  useRequestPayoutAccountDefaultOtpMutation,
+  useSetDefaultPayoutAccountMutation,
   useDeletePayoutAccountMutation,
   useListPaymentMethodsQuery,
   useListAdminPaymentMethodsQuery,

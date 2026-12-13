@@ -3,6 +3,7 @@ import {
   DeleteObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
+  PutObjectAclCommand,
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
@@ -54,6 +55,13 @@ export class StorageService {
     });
     const url = await getSignedUrl(this.client, command, { expiresIn: PRESIGN_EXPIRY_SECONDS });
     return { url, key, expiresInSeconds: PRESIGN_EXPIRY_SECONDS };
+  }
+
+  /** Makes an existing object publicly readable (canned public-read ACL). */
+  async makeObjectPublic(bucket: string, key: string): Promise<void> {
+    await this.client.send(
+      new PutObjectAclCommand({ Bucket: bucket, Key: key, ACL: 'public-read' }),
+    );
   }
 
   async createPresignedDownloadUrl(

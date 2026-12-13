@@ -80,6 +80,11 @@ export default function VerifyIdentityScreen() {
     try {
       if (cancelFirst) await api.post('/kyc/cancel');
       const session = await api.post<KycSession>('/kyc/session', { source: 'app' });
+      // The link carries a short-lived handoff token, so only ever open it
+      // over https.
+      if (!/^https:\/\//i.test(session.url)) {
+        throw new Error('We could not start verification. Please try again.');
+      }
       await WebBrowser.openAuthSessionAsync(session.url, RETURN_URL);
     } catch (err) {
       setError(errorMessage(err, 'We could not start verification. Please try again.'));

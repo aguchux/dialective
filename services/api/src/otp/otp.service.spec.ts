@@ -1,4 +1,5 @@
 import { OtpService } from './otp.service';
+import { hashOtpCode } from './otp.util';
 import { SmsDeliveryException } from '../sms/sms-delivery.exception';
 import { WhatsappDeliveryException } from '../sms/whatsapp-delivery.exception';
 
@@ -7,6 +8,7 @@ function setup() {
     otpCode: {
       create: jest.fn().mockResolvedValue({ id: 'otp-1' }),
       update: jest.fn().mockResolvedValue({}),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       findUnique: jest.fn(),
     },
     user: {
@@ -260,5 +262,54 @@ describe('OtpService.resend', () => {
       expect.any(String),
       'LOGIN',
     );
+  });
+});
+
+describe('OtpService.verify single use under concurrency', () => {
+  const row = {
+    id: 'otp-1',
+    userId: 'u1',
+    purpose: 'PAYOUT_ACCOUNT_SETUP',
+    consumedAt: null,
+    expiresAt: new Date(Date.now() + 60_000),
+    attempts: 0,
+    maxAttempts: 5,
+    contextHash: null,
+    codeHash: hashOtpCode('123456'),
+  };
+  const params = {
+    otpRequestId: 'otp-1',
+    userId: 'u1',
+    purpose: row.purpose as never,
+    code: '123456',
+  };
+
+  it('consumes the code only while it is still unconsumed', async () => {
+    const { service, prisma } = setup();
+    prisma.otpCode.findUnique.mockResolvedValue(row);
+
+    await expect(service.verify(params)).resolves.toMatchObject({ id: 'otp-1' });
+    expect(prisma.otpCode.updateMany).toHaveBeenLastCalledWith({
+      where: { id: 'otp-1', consumedAt: null },
+      data: { consumedAt: expect.any(Date) },
+    });
+  });
+
+  it('refuses the second of two concurrent uses of one code', async () => {
+    const { service, prisma } = setup();
+    prisma.otpCode.findUnique.mockResolvedValue(row);
+    prisma.otpCode.updateMany
+      .mockResolvedValueOnce({ count: 1 }) // attempt spent
+      .mockResolvedValueOnce({ count: 0 }); // another request consumed it first
+
+    await expect(service.verify(params)).rejects.toThrow('Invalid or expired code');
+  });
+
+  it('refuses a guess once the attempt cap is spent, even if the read saw room', async () => {
+    const { service, prisma } = setup();
+    prisma.otpCode.findUnique.mockResolvedValue(row);
+    prisma.otpCode.updateMany.mockResolvedValueOnce({ count: 0 });
+
+    await expect(service.verify(params)).rejects.toThrow('Invalid or expired code');
   });
 });

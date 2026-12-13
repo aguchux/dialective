@@ -90,11 +90,32 @@ async function registerDevice(): Promise<void> {
 }
 
 /**
- * Stops pushes to this device for the current user. Call while the access
- * token is still valid, i.e. before /auth/logout. Best effort.
+ * This device's Expo push token, or null. Uses the one registered this run,
+ * else asks Expo again when permission was granted, so sign-out can remove
+ * it even when registration never finished this launch. Never throws.
  */
-export async function unregisterFromPush(): Promise<void> {
-  const token = registeredToken;
+export async function devicePushToken(): Promise<string | null> {
+  if (registeredToken) return registeredToken;
+  try {
+    if (!Device.isDevice) return null;
+    const { status } = await Notifications.getPermissionsAsync();
+    if (status !== 'granted') return null;
+    const projectId = (Constants.expoConfig?.extra as { eas?: { projectId?: string } } | undefined)
+      ?.eas?.projectId;
+    const lookup = Notifications.getExpoPushTokenAsync({ projectId }).then((t) => t.data);
+    const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), 4000));
+    return await Promise.race([lookup, timeout]);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Stops pushes to this device for the current user. Call while the access
+ * token is still valid, i.e. before /auth/logout. Best effort; sign-out also
+ * sends the token with /auth/logout, which removes it server-side.
+ */
+export async function unregisterFromPush(token: string | null): Promise<void> {
   registeredToken = null;
   if (!token) return;
   await api.post('/notifications/push-devices/remove', { token }).catch(() => undefined);

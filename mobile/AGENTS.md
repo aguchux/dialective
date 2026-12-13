@@ -68,9 +68,17 @@ apply here too.
   `feedback.otp({ request, verify, confirmFirst })` sends the code (email is
   always one of the channels), then shows a 6-box code sheet with resend and
   expiry. Used for payout account add/delete/set-default, account close and
-  phone verification. Set-default uses its own app route
-  (`POST /payout-accounts/:id/default/otp` then `POST /payout-accounts/:id/default`);
-  the web's `PATCH` is unchanged.
+  phone verification. Set-default is
+  `POST /payout-accounts/:id/default/otp` then `POST /payout-accounts/:id/default`,
+  the same as the web (the old unguarded `PATCH` is gone).
+- **Session safety.** Sign-out sends this device's push token with
+  `/auth/logout` so the server drops it even if the app could not; a refresh
+  that started before a sign-out or sign-in is discarded (`sessionEpoch` in
+  `lib/api.ts`); a refresh that fails for a temporary reason throws
+  `SessionUnavailableError` instead of signing the user out; release builds
+  refuse a non-https api or web base URL; notification links open only on the
+  allowed hosts (`push-target.ts`); avatar uploads are private until
+  `PUT /auth/me/avatar` validates and publishes them.
 - **Back navigation.** Sub-screens use `SubHeader` (or `BackButton`/`goBack()`,
   which fall back to home when there is no history). Task screens (`train`,
   `conversation`, `validate`) are full-screen modals with gestures off and

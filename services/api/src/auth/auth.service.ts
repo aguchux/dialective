@@ -663,11 +663,21 @@ export class AuthService {
     };
   }
 
-  async logout(presentedToken: string): Promise<void> {
+  async logout(presentedToken: string, pushToken?: string): Promise<void> {
     const hash = hashToken(presentedToken);
     const record = await this.prisma.refreshToken.findUnique({ where: { tokenHash: hash } });
-    if (!record || record.revokedAt) {
-      return; // already logged out; logout is idempotent
+    if (!record) {
+      return; // unknown token; logout is idempotent
+    }
+    // Dropped even on a repeat logout, scoped to the token's owner, so a
+    // signed-out phone stops receiving that trainer's notifications.
+    if (pushToken) {
+      await this.prisma.pushDevice.deleteMany({
+        where: { token: pushToken, userId: record.userId },
+      });
+    }
+    if (record.revokedAt) {
+      return; // already logged out
     }
     await this.prisma.refreshToken.updateMany({
       where: { familyId: record.familyId, revokedAt: null },
@@ -835,6 +845,8 @@ export class AuthService {
         where: { userId, revokedAt: null },
         data: { revokedAt: new Date() },
       }),
+      // A closed account gets no more notifications on any device.
+      this.prisma.pushDevice.deleteMany({ where: { userId } }),
     ]);
     this.logger.log(`Account self-closed: user=${userId}`);
   }
@@ -905,17 +917,14 @@ export class AuthService {
   }
 
   /**
-   * Step 1 of a profile-photo change: a presigned public-read PUT for a key
-   * the server picks under the caller's own avatars/<userId>/ prefix.
+   * Step 1 of a profile-photo change: a presigned PUT for a key the server
+   * picks under the caller's own avatars/<userId>/ prefix. The upload is
+   * private; setAvatar makes it public only after checking its type and
+   * size, so the presigned URL cannot be used to host arbitrary public files.
    */
   async createAvatarUploadUrl(userId: string, contentType: AvatarContentType) {
     const key = `${avatarKeyPrefix(userId)}${randomUUID()}.${AVATAR_CONTENT_TYPES[contentType]}`;
-    const signed = await this.storage.createPresignedUploadUrl(
-      avatarBucket(),
-      key,
-      contentType,
-      true,
-    );
+    const signed = await this.storage.createPresignedUploadUrl(avatarBucket(), key, contentType);
     return { uploadUrl: signed.url, key, expiresInSeconds: signed.expiresInSeconds };
   }
 
@@ -939,6 +948,7 @@ export class AuthService {
       await this.deleteAvatarObject(key);
       throw new UnprocessableEntityException('Photo must be a JPEG, PNG or WebP image up to 5 MB.');
     }
+    await this.storage.makeObjectPublic(avatarBucket(), key);
     const previous = await this.prisma.user.findUnique({
       where: { id: userId },
       select: { avatarKey: true },

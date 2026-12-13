@@ -7,7 +7,6 @@ import {
   Get,
   NotFoundException,
   Param,
-  Patch,
   Post,
   Req,
   UnprocessableEntityException,
@@ -37,7 +36,6 @@ import { FlutterwaveService } from './flutterwave.service';
 import { FlutterwaveV4Service, RecipientCountry } from './flutterwave-v4.service';
 import { StripeConnectService } from './stripe-connect.service';
 import { CreatePayoutAccountDto } from './dto/create-payout-account.dto';
-import { UpdatePayoutAccountDto } from './dto/update-payout-account.dto';
 import { ConfirmPayoutAccountDeleteDto } from './dto/confirm-payout-account-delete.dto';
 import { RequestPayoutAccountSetupOtpDto } from './dto/request-payout-account-setup-otp.dto';
 
@@ -456,25 +454,11 @@ export class PayoutAccountsController {
     return toPublicPayoutAccount(updated);
   }
 
-  @Patch(':id')
-  @UseGuards(JwtAuthGuard)
-  async update(
-    @Req() req: AuthenticatedRequest,
-    @Param('id') id: string,
-    @Body() dto: UpdatePayoutAccountDto,
-  ) {
-    await this.requireOwnedAccount(req.user.sub, id);
-    const account = await this.prisma.payoutAccount.update({
-      where: { id },
-      data: { isDefault: dto.isDefault },
-    });
-    return toPublicPayoutAccount(account);
-  }
-
   /**
-   * Step-up for switching the default payout account (the mobile app's path;
-   * the web still uses PATCH). The default decides where withdrawals go, so
-   * it gets the same unconditional OTP as delete, bound to the account id.
+   * Step-up for switching the default payout account (web and app alike;
+   * there is no other way to change it). The default decides where
+   * withdrawals go, so it gets the same unconditional OTP as delete, bound
+   * to the account id.
    */
   @Post(':id/default/otp')
   @UseGuards(JwtAuthGuard, UserThrottlerGuard)
