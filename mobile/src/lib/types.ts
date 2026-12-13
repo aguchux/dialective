@@ -360,7 +360,7 @@ export interface KycStatusResult {
 export interface KycSession {
   sessionId: string;
   url: string;
-  provider: 'didit' | 'self';
+  provider: 'self';
 }
 
 // --- WhatsApp peer phone verification (services/api/src/whatsapp-validator) ---

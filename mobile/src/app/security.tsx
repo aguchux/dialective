@@ -14,7 +14,7 @@ import type { PublicUser } from '@/lib/types';
 import { useTheme } from '@/theme';
 
 /**
- * Password, two-step sign-in and account deletion. Changing the password
+ * Password, two-step sign-in and account closure. Changing the password
  * keeps this device signed in (its refresh token is sent as
  * currentRefreshToken) and signs out every other session.
  */
@@ -131,13 +131,13 @@ export default function SecurityScreen() {
       </Card>
 
       <Card style={{ borderColor: t.danger }}>
-        <Text style={{ color: t.danger, fontSize: 18, fontWeight: '900' }}>Delete account</Text>
+        <Text style={{ color: t.danger, fontSize: 18, fontWeight: '900' }}>Close account</Text>
         <Body muted>
-          Permanently close your Dialect Library account. You will be signed out everywhere and
+          Close and deactivate your Dialect Library account. You will be signed out everywhere and
           won&apos;t be able to sign in again.
         </Body>
         <Button
-          label="Delete my account"
+          label="Close my account"
           variant="danger"
           icon={<Ionicons name="trash" size={18} color={t.danger} />}
           onPress={() => router.push('/delete-account')}

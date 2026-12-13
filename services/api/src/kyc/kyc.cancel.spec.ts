@@ -54,6 +54,28 @@ describe('KycService.createVerificationSession', () => {
     });
   });
 
+  it('uses DLKYC when the caller pins provider=self, even if Didit is active', async () => {
+    const { service, prisma, didit, selfHosted, settings } = setup();
+    prisma.user.findUniqueOrThrow.mockResolvedValue({ kycStatus: 'NOT_STARTED' });
+    selfHosted.createSession.mockResolvedValue({
+      sessionId: 'dlkyc-session-2',
+      kycAppUrl: 'https://kyc.dialectlibrary.com/?token=handoff',
+    });
+
+    await expect(
+      service.createVerificationSession('user-1', 'dialectlibrary://verify-identity', {
+        provider: 'self',
+      }),
+    ).resolves.toMatchObject({ provider: 'self' });
+
+    expect(selfHosted.createSession).toHaveBeenCalledWith(
+      'user-1',
+      'dialectlibrary://verify-identity',
+    );
+    expect(settings.getActiveKycProvider).not.toHaveBeenCalled();
+    expect(didit.createSession).not.toHaveBeenCalled();
+  });
+
   it('rejects when the user is already APPROVED', async () => {
     const { service, prisma, didit } = setup();
     prisma.user.findUniqueOrThrow.mockResolvedValue({ kycStatus: 'APPROVED' });

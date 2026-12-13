@@ -147,7 +147,7 @@ export default function ProfileScreen() {
         <Row
           icon="shield-checkmark"
           label="Security"
-          sub="Password, two-step sign-in, delete account"
+          sub="Password, two-step sign-in, close account"
           href="/security"
         />
         <Row icon="notifications" label="Notifications" sub="Your inbox" href="/notifications" />

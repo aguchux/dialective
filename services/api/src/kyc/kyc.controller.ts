@@ -22,6 +22,8 @@ import { KycEvidenceRedactionService } from './kyc-evidence-redaction.service';
 import { KycPeerReviewService } from '../kyc-peer-review/kyc-peer-review.service';
 import { StorageService } from '../storage/storage.service';
 import { AdminDeclineKycDto, AdminListKycDto } from './dto/admin-list-kyc.dto';
+import { CreateKycSessionDto } from './dto/create-kyc-session.dto';
+import { kycCallbackUrl } from './kyc-callback-url.util';
 import {
   CreateKycEvidenceUploadUrlDto,
   ResumeSelfHostedKycDto,
@@ -42,10 +44,14 @@ export class KycController {
 
   @Post('kyc/session')
   @UseGuards(JwtAuthGuard)
-  createSession(@Req() req: AuthenticatedRequest) {
-    const frontend = process.env.FRONTEND_URL ?? 'https://dialectlibrary.com';
-    const callbackUrl = new URL('/dashboard?view=tokens&kyc=complete', frontend).toString();
-    return this.kyc.createVerificationSession(req.user.sub, callbackUrl);
+  createSession(@Req() req: AuthenticatedRequest, @Body() dto: CreateKycSessionDto) {
+    // The mobile app only offers DLKYC (Didit is being retired), so an
+    // app-started session always uses the self-hosted provider and returns
+    // to the app by deep link. Web keeps following the admin's provider.
+    const source = dto?.source ?? 'web';
+    return this.kyc.createVerificationSession(req.user.sub, kycCallbackUrl(source), {
+      provider: source === 'app' ? 'self' : undefined,
+    });
   }
 
   @Get('kyc/status')

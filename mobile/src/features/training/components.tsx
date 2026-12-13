@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { AudioPlayer, AudioStatus } from 'expo-audio';
-import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
+import Svg, { Circle } from 'react-native-svg';
 
 import { Body, Button, Card, Checkbox, ErrorBanner } from '../../components/ui';
 import { formatDuration } from '../../lib/format';
@@ -66,6 +67,20 @@ export function TermsStep({
   );
 }
 
+const RING_SIZE = 184;
+const RING_STROKE = 8;
+const RING_RADIUS = (RING_SIZE - RING_STROKE) / 2;
+const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
+
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+
+/**
+ * Press-and-hold record button (see useHoldToRecord). While held, a ring
+ * around it fills counter-clockwise from 12 o'clock towards the take's time
+ * budget, coloured by the live noise rating. The ring is driven by its own
+ * timing animation rather than the recorder's 100 ms status ticks, so it
+ * moves smoothly; it restarts from the current elapsed time on each take.
+ */
 export function RecordControl({
   t,
   state,
@@ -73,7 +88,11 @@ export function RecordControl({
   maxMs,
   rating,
   disabled,
-  onPress,
+  hint,
+  idleHint = 'Hold the microphone and speak. Let go when you finish.',
+  onPressIn,
+  onPressOut,
+  onToggle,
 }: {
   t: Palette;
   state: 'idle' | 'recording' | 'recorded';
@@ -81,47 +100,133 @@ export function RecordControl({
   maxMs: number;
   rating: NoiseRating;
   disabled: boolean;
-  onPress: () => void;
+  /** One-off guidance, e.g. after a press that was too short. */
+  hint?: string | null;
+  idleHint?: string;
+  onPressIn: () => void;
+  onPressOut: () => void;
+  /** Screen-reader activation: start, then stop. */
+  onToggle: () => void;
 }) {
   const ringColor = rating === 'NOISY' ? t.danger : rating === 'FAIR' ? t.warning : t.success;
   const recording = state === 'recording';
-  const progress = Math.min(1, elapsedMs / maxMs);
+  const [progress] = useState(() => new Animated.Value(0));
+  const [scale] = useState(() => new Animated.Value(1));
+  const [dashOffset] = useState(() =>
+    progress.interpolate({ inputRange: [0, 1], outputRange: [RING_LENGTH, 0] }),
+  );
+  // Latest elapsed time for the ring effect below, which only re-runs when a
+  // take starts or ends. Declared first so it updates before that effect.
+  const elapsedRef = useRef(elapsedMs);
+  useEffect(() => {
+    elapsedRef.current = elapsedMs;
+  }, [elapsedMs]);
+
+  useEffect(() => {
+    if (!recording) {
+      progress.stopAnimation();
+      progress.setValue(state === 'recorded' ? Math.min(1, elapsedRef.current / maxMs) : 0);
+      return;
+    }
+    const from = Math.min(1, elapsedRef.current / maxMs);
+    progress.setValue(from);
+    const anim = Animated.timing(progress, {
+      toValue: 1,
+      duration: Math.max(0, maxMs * (1 - from)),
+      easing: Easing.linear,
+      useNativeDriver: false,
+    });
+    anim.start();
+    return () => anim.stop();
+  }, [recording, state, maxMs, progress]);
+
+  useEffect(() => {
+    Animated.spring(scale, {
+      toValue: recording ? 1.12 : 1,
+      useNativeDriver: true,
+      speed: 20,
+      bounciness: 6,
+    }).start();
+  }, [recording, scale]);
+
+  let caption: ReactNode;
+  if (hint) caption = <Text style={{ color: t.warning, fontWeight: '800' }}>{hint}</Text>;
+  else if (recording)
+    caption = (
+      <Text style={{ color: ringColor, fontWeight: '800' }}>
+        {noiseLabel(rating)} · let go to finish
+      </Text>
+    );
+  else if (state === 'recorded')
+    caption = (
+      <Text style={{ color: ringColor, fontWeight: '800' }}>
+        {noiseLabel(rating)} · hold to record again
+      </Text>
+    );
+  else caption = <Text style={{ color: t.muted, textAlign: 'center' }}>{idleHint}</Text>;
+
   return (
     <View style={styles.recordWrap}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={
-          recording ? 'Stop recording' : state === 'recorded' ? 'Record again' : 'Start recording'
-        }
-        disabled={disabled}
-        onPress={onPress}
-        style={({ pressed }) => [
-          styles.recordButton,
-          {
-            backgroundColor: recording ? t.danger : t.accent,
-            borderColor: state === 'idle' ? t.accentSoft : ringColor,
-            opacity: disabled ? 0.5 : pressed ? 0.85 : 1,
-          },
-        ]}
-      >
-        <Ionicons name={recording ? 'stop' : 'mic'} size={56} color={t.onAccent} />
-      </Pressable>
-      <View style={[styles.progressTrack, { backgroundColor: t.surfaceMuted }]}>
-        <View
-          style={[
-            styles.progressFill,
-            { width: `${progress * 100}%`, backgroundColor: recording ? ringColor : t.accent },
-          ]}
-        />
+      <View style={styles.ringBox}>
+        {/* Mirrored horizontally so the arc grows counter-clockwise. */}
+        <Svg
+          width={RING_SIZE}
+          height={RING_SIZE}
+          style={[StyleSheet.absoluteFill, { transform: [{ scaleX: -1 }] }]}
+        >
+          <Circle
+            cx={RING_SIZE / 2}
+            cy={RING_SIZE / 2}
+            r={RING_RADIUS}
+            stroke={t.surfaceMuted}
+            strokeWidth={RING_STROKE}
+            fill="none"
+          />
+          <AnimatedCircle
+            cx={RING_SIZE / 2}
+            cy={RING_SIZE / 2}
+            r={RING_RADIUS}
+            stroke={recording ? ringColor : t.accent}
+            strokeWidth={RING_STROKE}
+            strokeLinecap="round"
+            fill="none"
+            strokeDasharray={`${RING_LENGTH} ${RING_LENGTH}`}
+            strokeDashoffset={dashOffset}
+            transform={`rotate(-90 ${RING_SIZE / 2} ${RING_SIZE / 2})`}
+          />
+        </Svg>
+        <Animated.View style={{ transform: [{ scale }] }}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={recording ? 'Stop recording' : 'Record'}
+            accessibilityHint="Press and hold to record, release to finish"
+            accessibilityActions={[{ name: 'activate' }]}
+            onAccessibilityAction={(e) => {
+              if (e.nativeEvent.actionName === 'activate') onToggle();
+            }}
+            disabled={disabled}
+            onPressIn={onPressIn}
+            onPressOut={onPressOut}
+            // Keep the press alive if the finger drifts or the screen tries
+            // to scroll: only lifting the finger ends the take.
+            cancelable={false}
+            pressRetentionOffset={RING_SIZE * 4}
+            style={[
+              styles.recordButton,
+              {
+                backgroundColor: recording ? t.danger : t.accent,
+                opacity: disabled ? 0.5 : 1,
+              },
+            ]}
+          >
+            <Ionicons name="mic" size={56} color={t.onAccent} />
+          </Pressable>
+        </Animated.View>
       </View>
       <Text style={[styles.timer, { color: t.ink }]}>
         {formatDuration(elapsedMs)} / {formatDuration(maxMs)}
       </Text>
-      {state !== 'idle' ? (
-        <Text style={{ color: ringColor, fontWeight: '800' }}>{noiseLabel(rating)}</Text>
-      ) : (
-        <Text style={{ color: t.muted }}>Tap the microphone and speak</Text>
-      )}
+      {caption}
     </View>
   );
 }
@@ -196,16 +301,19 @@ export function EndState({
 const styles = StyleSheet.create({
   termsTitle: { fontSize: 22, fontWeight: '900' },
   recordWrap: { alignItems: 'center', gap: space.md },
+  ringBox: {
+    width: RING_SIZE,
+    height: RING_SIZE,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   recordButton: {
     width: 148,
     height: 148,
     borderRadius: 74,
-    borderWidth: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  progressTrack: { width: '80%', height: 6, borderRadius: 3, overflow: 'hidden' },
-  progressFill: { height: 6, borderRadius: 3 },
   timer: { fontSize: 18, fontWeight: '800', fontVariant: ['tabular-nums'] },
   playCircle: {
     width: 52,

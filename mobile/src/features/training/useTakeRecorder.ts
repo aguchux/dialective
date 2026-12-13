@@ -99,5 +99,20 @@ export function useTakeRecorder(maxMs: number) {
     setState('idle');
   }, [recorder]);
 
-  return { state, take, elapsedMs, liveRating, liveLevel, permissionDenied, start, stop, reset };
+  // Read straight from the native recorder so a press handler never acts on
+  // a stale render's `state`.
+  const isRecording = useCallback(() => recorder.isRecording, [recorder]);
+
+  return {
+    state,
+    take,
+    elapsedMs,
+    liveRating,
+    liveLevel,
+    permissionDenied,
+    start,
+    stop,
+    reset,
+    isRecording,
+  };
 }

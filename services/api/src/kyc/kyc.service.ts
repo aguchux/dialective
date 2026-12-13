@@ -355,7 +355,17 @@ export class KycService {
     this.logger.log(`Auto-cancelled ${stale.length} stale Didit verification(s)`);
   }
 
-  async createVerificationSession(userId: string, callbackUrl: string) {
+  /**
+   * `options.provider` pins the provider for this session instead of the
+   * admin's active one -- the mobile app passes 'self' because it only
+   * offers DLKYC. SelfHostedKycService.createSession still refuses when
+   * DLKYC is disabled.
+   */
+  async createVerificationSession(
+    userId: string,
+    callbackUrl: string,
+    options: { provider?: 'didit' | 'self' } = {},
+  ) {
     const user = await this.prisma.user.findUniqueOrThrow({
       where: { id: userId },
       select: { kycStatus: true },
@@ -364,7 +374,7 @@ export class KycService {
       throw new BadRequestException('You are already verified');
     }
 
-    const provider = await this.getActiveProvider();
+    const provider = options.provider ?? (await this.getActiveProvider());
     if (provider === 'self') {
       const { sessionId, kycAppUrl } = await this.selfHosted.createSession(userId, callbackUrl);
       await this.prisma.user.update({
@@ -720,9 +730,7 @@ export class KycService {
     } catch (err) {
       // Never fail a verification over its fee -- the member has already
       // done the work of submitting, and KYC must not be gated on billing.
-      this.logger.error(
-        `Failed to charge KYC review fee for ${verificationId}: ${String(err)}`,
-      );
+      this.logger.error(`Failed to charge KYC review fee for ${verificationId}: ${String(err)}`);
     }
   }
 
@@ -793,9 +801,7 @@ export class KycService {
       });
       this.logger.log(`Refunded unreviewed KYC review fee for ${verificationId}`);
     } catch (err) {
-      this.logger.error(
-        `Failed to refund KYC review fee for ${verificationId}: ${String(err)}`,
-      );
+      this.logger.error(`Failed to refund KYC review fee for ${verificationId}: ${String(err)}`);
     }
   }
 

@@ -11,6 +11,7 @@ import { EndState, PlayButton, RecordControl, TermsStep } from '@/features/train
 import { QracSheet } from '@/features/training/QracSheet';
 import { maxRecordingMs, requiresTypedResponse } from '@/features/training/training-rules';
 import { submitTake } from '@/features/training/upload';
+import { useHoldToRecord } from '@/features/training/useHoldToRecord';
 import { useTakeRecorder } from '@/features/training/useTakeRecorder';
 import { api } from '@/lib/api';
 import {
@@ -60,6 +61,11 @@ export default function TrainScreen() {
     dashboard.data?.recordingRoundMaxTimeoutSeconds,
   );
   const recorder = useTakeRecorder(maxMs);
+  const hold = useHoldToRecord(recorder, () => {
+    setError(null);
+    takePlayer.pause();
+    sourcePlayer.pause();
+  });
 
   const sourcePlayer = useAudioPlayer(null);
   const sourceStatus = useAudioPlayerStatus(sourcePlayer);
@@ -172,19 +178,6 @@ export default function TrainScreen() {
     } finally {
       setSigningQrac(false);
     }
-  }
-
-  async function toggleRecord() {
-    setError(null);
-    if (recorder.state === 'recording') {
-      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      await recorder.stop();
-      return;
-    }
-    takePlayer.pause();
-    sourcePlayer.pause();
-    const started = await recorder.start();
-    if (started) void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
   }
 
   async function submit() {
@@ -342,7 +335,10 @@ export default function TrainScreen() {
                 : (recorder.take?.noiseRating ?? 'QUIET')
             }
             disabled={submitting || !!result}
-            onPress={() => void toggleRecord()}
+            hint={hold.hint}
+            onPressIn={() => void hold.pressIn()}
+            onPressOut={() => void hold.pressOut()}
+            onToggle={() => void hold.toggle()}
           />
 
           {recorder.permissionDenied ? (

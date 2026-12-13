@@ -11,7 +11,9 @@ import type { OtpRequestResult } from '@/lib/types';
 import { useTheme } from '@/theme';
 
 /**
- * In-app account deletion (required by Google Play and the App Store). The
+ * In-app account closure (the store-required "delete account" entry). It
+ * deactivates the account and marks it CLOSED; by decision, nothing is
+ * deleted and there is no purge job, so the copy must not promise removal. The
  * same api flow as the web Security page: POST /auth/me/close/otp sends a
  * code (SMS if the phone is verified, otherwise email), then
  * POST /auth/me/close with the code closes the account and revokes every
@@ -58,26 +60,26 @@ export default function DeleteAccountScreen() {
       });
       await endLocalSession();
     } catch (err) {
-      setError(errorMessage(err, 'Could not delete your account.'));
+      setError(errorMessage(err, 'Could not close your account.'));
       setBusy(false);
     }
   }
 
   return (
     <Screen>
-      <SubHeader title="Delete account" />
+      <SubHeader title="Close account" />
 
       <Card style={{ borderColor: t.danger }}>
         <Body style={{ fontWeight: '800' }}>This can&apos;t be undone by you.</Body>
-        <Body muted>Deleting your account:</Body>
+        <Body muted>Closing your account:</Body>
         <Body muted>• signs you out on every device immediately;</Body>
         <Body muted>• stops you signing in again with {user.email};</Body>
         <Body muted>• stops any further training, scoring and payouts;</Body>
-        <Body muted>• schedules your personal data for permanent removal.</Body>
+        <Body muted>• deactivates the account and marks it closed.</Body>
         {balance > 0 ? (
           <Body style={{ color: t.danger, fontWeight: '700' }}>
             You still have {formatDl(balance)} in your wallet. Withdraw it on the website before
-            deleting your account, or it will be lost.
+            closing your account.
           </Body>
         ) : null}
       </Card>
@@ -103,7 +105,7 @@ export default function DeleteAccountScreen() {
         <Card>
           <Body>
             We sent a confirmation code to your {user.phoneVerified ? 'phone and email' : 'email'}.
-            Enter it to delete your account.
+            Enter it to close your account.
           </Body>
           <Field
             label="Confirmation code"
@@ -115,7 +117,7 @@ export default function DeleteAccountScreen() {
             maxLength={8}
           />
           <Button
-            label="Delete my account permanently"
+            label="Close my account"
             variant="danger"
             loading={busy}
             onPress={() => void confirmDelete()}

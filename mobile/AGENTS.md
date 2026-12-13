@@ -36,8 +36,10 @@ apply here too.
   moves money: adding or deleting a payout account needs the same 6-digit
   code the web asks for, bound to exactly the fields being saved
   (`src/features/payouts/payout-rules.ts`, with tests; the OTP DTO rejects
-  any other field). KYC starts a provider session and opens its URL in an
-  in-app browser; the result is polled from `GET /kyc/status`. Don't add a
+  any other field). KYC is DLKYC only: `POST /kyc/session` with
+  `source: 'app'` (api pins the self-hosted provider and signs the
+  `dialectlibrary://verify-identity` return link); the result is polled from
+  `GET /kyc/status`. Don't add a
   native deposit or withdrawal without a dedicated review of the OTP, KYC and
   ledger flows.
 - **No markets or P2P.** The P2P market and trades are web-only. Don't add a

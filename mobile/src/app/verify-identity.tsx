@@ -25,12 +25,16 @@ const COPY: Record<KycStatus, string> = {
   EXPIRED: 'Your last verification expired. Start again below.',
 };
 
+/** Deep link DLKYC's "Return to Dialect Library" button opens (api's kycCallbackUrl for source=app). */
+const RETURN_URL = 'dialectlibrary://verify-identity';
+
 /**
- * Identity verification (KYC). api starts a session with the active
- * provider (Didit, or the self-hosted kyc.dialectlibrary.com capture app)
- * and returns its URL; the capture happens there, in an in-app browser.
- * The result only reaches the app by polling GET /kyc/status, which this
- * screen does on return and while a check is open.
+ * Identity verification (KYC), DLKYC only: the app sends `source: 'app'`, so
+ * api always opens the self-hosted kyc.dialectlibrary.com capture app (never
+ * Didit) and signs the app's deep link in as the return address. The capture
+ * runs in an auth session, which closes itself when DLKYC sends the trainer
+ * back. The result still comes from GET /kyc/status, refetched on return
+ * and polled while a check is open.
  */
 export default function VerifyIdentityScreen() {
   const t = useTheme();
@@ -62,10 +66,8 @@ export default function VerifyIdentityScreen() {
     setBusy(true);
     try {
       if (cancelFirst) await api.post('/kyc/cancel');
-      const session = await api.post<KycSession>('/kyc/session');
-      await WebBrowser.openBrowserAsync(session.url, {
-        presentationStyle: WebBrowser.WebBrowserPresentationStyle.FULL_SCREEN,
-      });
+      const session = await api.post<KycSession>('/kyc/session', { source: 'app' });
+      await WebBrowser.openAuthSessionAsync(session.url, RETURN_URL);
     } catch (err) {
       setError(errorMessage(err, 'We could not start verification. Please try again.'));
     } finally {
@@ -106,7 +108,9 @@ export default function VerifyIdentityScreen() {
           <Text style={{ color: t.ink, fontSize: 16, fontWeight: '900' }}>Before you start</Text>
           <Body muted>• Have your national ID, passport or driver’s licence ready.</Body>
           <Body muted>• Find good light; you’ll take a selfie to match the photo.</Body>
-          <Body muted>• It opens in a secure browser. Close it when you’re done to come back.</Body>
+          <Body muted>
+            • It opens in a secure browser and brings you back here when you finish.
+          </Body>
           {open ? (
             <>
               {kyc === 'IN_PROGRESS' ? (

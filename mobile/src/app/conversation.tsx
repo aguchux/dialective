@@ -10,6 +10,7 @@ import { Badge, Body, Button, Card, ErrorBanner, Screen } from '@/components/ui'
 import { EndState, PlayButton, RecordControl, TermsStep } from '@/features/training/components';
 import { QracSheet } from '@/features/training/QracSheet';
 import { submitConversationTake } from '@/features/training/upload';
+import { useHoldToRecord } from '@/features/training/useHoldToRecord';
 import { useTakeRecorder } from '@/features/training/useTakeRecorder';
 import { api } from '@/lib/api';
 import {
@@ -59,6 +60,10 @@ export default function ConversationScreen() {
   const minMs = (prompt?.minDurationSeconds ?? DEFAULT_MIN_S) * 1000;
   const maxMs = (prompt?.maxDurationSeconds ?? DEFAULT_MAX_S) * 1000;
   const recorder = useTakeRecorder(maxMs);
+  const hold = useHoldToRecord(recorder, () => {
+    setError(null);
+    takePlayer.pause();
+  });
   const takePlayer = useAudioPlayer(null);
   const takeStatus = useAudioPlayerStatus(takePlayer);
 
@@ -167,19 +172,6 @@ export default function ConversationScreen() {
     }
   }
 
-  async function toggleRecord() {
-    setError(null);
-    if (recorder.state === 'recording') {
-      if (recorder.elapsedMs < minMs) return;
-      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      await recorder.stop();
-      return;
-    }
-    takePlayer.pause();
-    const started = await recorder.start();
-    if (started) void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-  }
-
   async function submit() {
     if (!prompt || !recorder.take || submittingRef.current) return;
     if (recorder.take.durationMs < minMs) {
@@ -225,7 +217,10 @@ export default function ConversationScreen() {
     leave();
   }
 
-  const tooShort = recorder.state === 'recording' && recorder.elapsedMs < minMs;
+  // Hold-to-record can't refuse a release, so a short take is kept but can't
+  // be submitted; the trainer holds again.
+  const holdingShort = recorder.state === 'recording' && recorder.elapsedMs < minMs;
+  const takeTooShort = recorder.state === 'recorded' && (recorder.take?.durationMs ?? 0) < minMs;
 
   return (
     <Screen edges={['top', 'left', 'right', 'bottom']}>
@@ -284,12 +279,21 @@ export default function ConversationScreen() {
                 ? recorder.liveRating
                 : (recorder.take?.noiseRating ?? 'QUIET')
             }
-            disabled={submitting || saved || tooShort}
-            onPress={() => void toggleRecord()}
+            disabled={submitting || saved}
+            hint={hold.hint}
+            onPressIn={() => void hold.pressIn()}
+            onPressOut={() => void hold.pressOut()}
+            onToggle={() => void hold.toggle()}
           />
-          {tooShort ? (
+          {holdingShort ? (
             <Body muted style={{ textAlign: 'center' }}>
-              Keep talking — you can stop after {prompt.minDurationSeconds} seconds.
+              Keep holding and talking — you can let go after {prompt.minDurationSeconds} seconds.
+            </Body>
+          ) : null}
+          {takeTooShort ? (
+            <Body style={{ textAlign: 'center', color: t.warning, fontWeight: '700' }}>
+              That was too short. Hold the microphone for at least {prompt.minDurationSeconds}{' '}
+              seconds.
             </Body>
           ) : null}
 
@@ -315,7 +319,12 @@ export default function ConversationScreen() {
                 label="your recording"
                 wide
               />
-              <Button label="Submit recording" onPress={() => void submit()} loading={submitting} />
+              <Button
+                label="Submit recording"
+                onPress={() => void submit()}
+                loading={submitting}
+                disabled={takeTooShort}
+              />
               <Button
                 label="Record again"
                 variant="secondary"
