@@ -44,3 +44,8 @@ __pycache__/
 # Throwaway kustomize overlay created by k8s/deploy.sh (removed on exit;
 # ignored so an interrupted run can never commit a pinned-SHA overlay).
 k8s/overlays/.deploy-tmp-*/
+
+# Cluster kubeconfigs hold credentials (terraform/golojancluster-kubeconfig.yaml
+# and friends). Never commit one.
+*kubeconfig*.yaml
+*kubeconfig*.yml
