@@ -162,7 +162,14 @@ Always build with `EAS_NO_VCS=1` and an **absolute** `EAS_PROJECT_ROOT`
 pointing at this folder. Without them EAS archives the whole monorepo from
 the git root, which uploads every service, and on Windows fails on the
 repo's `.agents/skills` symlinks (EPERM). In no-VCS mode it uploads only
-`mobile/`, minus what `.gitignore` excludes.
+`mobile/`, minus what `.easignore` excludes. EAS reads `.easignore` instead
+of `.gitignore`, so it repeats `.gitignore` in full (every credential file
+included) and adds `store-listing/`; anything added to `.gitignore` must be
+added there too.
+
+Store listing images (both stores) and the listing copy live in
+`store-listing/` (`LISTING.md`, drawn by `node store-listing/render.mjs
+--target=all`). Keep the screenshots to features switched on in production.
 
 ```bash
 EAS_NO_VCS=1 EAS_PROJECT_ROOT="$(pwd -W 2>/dev/null || pwd)" \

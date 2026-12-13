@@ -1,0 +1,56 @@
+# EAS upload exclusions. EAS reads this file INSTEAD of .gitignore when it exists, so it repeats
+# .gitignore in full (including every credential file) and adds what git keeps but builds don't need.
+# Keep the two in step: anything added to .gitignore must be added here too.
+
+# Learn more https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
+
+# dependencies
+node_modules/
+
+# Expo
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# Native
+.kotlin/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+# Metro
+.metro-health-check*
+
+# debug
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# macOS
+.DS_Store
+*.pem
+
+# local env files
+.env*.local
+
+# typescript
+*.tsbuildinfo
+
+# generated native folders
+/ios
+/android
+
+# Credentials: never commit, never upload to EAS
+# (see AGENTS.md "Production credentials")
+*firebase-adminsdk*.json
+google-service-account*.json
+google-services.json
+GoogleService-Info.plist
+AuthKey_*.p8
+
+# Store listing artwork (about 40 MB of PNGs): committed, but never part of a build.
+store-listing/
