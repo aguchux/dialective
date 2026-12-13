@@ -99,15 +99,79 @@ export function Chips<K extends string>({
   );
 }
 
-/** A section title with an optional "See all" link on the right. */
-export function SectionTitle({ title, onSeeAll }: { title: string; onSeeAll?: () => void }) {
+/** A section title with an optional "See more" link on the right. */
+export function SectionTitle({
+  title,
+  onSeeAll,
+  linkLabel = 'See more',
+}: {
+  title: string;
+  onSeeAll?: () => void;
+  linkLabel?: string;
+}) {
   const t = useTheme();
   return (
     <View style={styles.section}>
       <Text style={[styles.h2, { color: t.ink }]}>{title}</Text>
       {onSeeAll ? (
-        <Pressable onPress={onSeeAll} hitSlop={8} accessibilityRole="button">
-          <Text style={{ color: t.accent, fontWeight: '800' }}>See all</Text>
+        <Pressable
+          onPress={onSeeAll}
+          hitSlop={8}
+          accessibilityRole="link"
+          accessibilityLabel={`${linkLabel}: ${title}`}
+        >
+          <Text style={{ color: t.accent, fontWeight: '800' }}>{linkLabel}</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+/** How many of the newest items an overview screen shows before "See more". */
+export const RECENT_COUNT = 10;
+
+/**
+ * An overview screen's preview of a list: its newest items, then a
+ * full-width "See more" that opens the dedicated, searchable list.
+ */
+export function RecentSection({
+  title,
+  onSeeMore,
+  seeMoreLabel,
+  loading,
+  emptyText,
+  children,
+}: {
+  title: string;
+  onSeeMore: () => void;
+  /** e.g. "See all 132 recordings"; defaults to "See more". */
+  seeMoreLabel?: string;
+  loading: boolean;
+  emptyText: string;
+  /** The rows; nothing (or an empty array) shows `emptyText`. */
+  children: ReactNode;
+}) {
+  const t = useTheme();
+  const hasRows = Array.isArray(children) ? children.length > 0 : !!children;
+  return (
+    <View style={{ gap: space.sm }}>
+      <SectionTitle title={title} onSeeAll={onSeeMore} />
+      {hasRows ? (
+        children
+      ) : (
+        <Text style={{ color: t.muted, fontSize: 15 }}>{loading ? 'Loading…' : emptyText}</Text>
+      )}
+      {hasRows ? (
+        <Pressable
+          onPress={onSeeMore}
+          accessibilityRole="link"
+          style={({ pressed }) => [
+            styles.seeMore,
+            { borderColor: t.line, backgroundColor: t.surface, opacity: pressed ? 0.8 : 1 },
+          ]}
+        >
+          <Text style={{ color: t.accent, fontWeight: '800' }}>{seeMoreLabel ?? 'See more'}</Text>
+          <Ionicons name="chevron-forward" size={16} color={t.accent} />
         </Pressable>
       ) : null}
     </View>
@@ -115,6 +179,15 @@ export function SectionTitle({ title, onSeeAll }: { title: string; onSeeAll?: ()
 }
 
 const styles = StyleSheet.create({
+  seeMore: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    paddingVertical: space.sm + 2,
+  },
   search: {
     flexDirection: 'row',
     alignItems: 'center',

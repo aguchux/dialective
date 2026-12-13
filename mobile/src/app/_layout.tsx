@@ -11,6 +11,7 @@ import { FeedbackProvider } from '@/components/feedback';
 import { Body, Button, Centered, Title } from '@/components/ui';
 import { useInstallTracking } from '@/features/install/install-tracking';
 import { usePushNotifications } from '@/features/notifications/push';
+import { useMicPermissionOnLaunch } from '@/features/permissions/mic-on-launch';
 import { ApiError } from '@/lib/errors';
 import { useWelcomeSeen } from '@/lib/prefs';
 import { useTheme } from '@/theme';
@@ -61,6 +62,7 @@ function RootNavigator() {
   const onboarded = signedIn && user.onboardingComplete;
 
   usePushNotifications(onboarded);
+  useMicPermissionOnLaunch(onboarded && welcomed);
   useInstallTracking(signedIn);
 
   const booting = status === 'loading' || welcomeSeen === null;
@@ -117,8 +119,11 @@ function RootNavigator() {
         <Stack.Screen name="notifications" />
         <Stack.Screen name="notification-settings" />
         <Stack.Screen name="dialect" />
+        <Stack.Screen name="start-training" />
         <Stack.Screen name="scores" />
         <Stack.Screen name="tokens" />
+        <Stack.Screen name="transactions" />
+        <Stack.Screen name="earnings-history" />
         <Stack.Screen name="payout-accounts" />
         <Stack.Screen name="payout-account-add" />
         <Stack.Screen name="verify-identity" />

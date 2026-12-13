@@ -28,8 +28,28 @@ Notifications.setNotificationHandler({
 
 let registeredToken: string | null = null;
 
+// Settles once the notification permission prompt (if any) has closed, so
+// another OS prompt (the microphone on launch) never collides with it.
+let settlePrompt: () => void = () => undefined;
+const promptDone = new Promise<void>((resolve) => {
+  settlePrompt = resolve;
+});
+
+/** Resolves when push registration no longer needs the screen for its prompt. */
+export function whenPushPromptDone(): Promise<void> {
+  return promptDone;
+}
+
 /** Asks for permission (once) and registers this device for the signed-in user. */
 async function registerForPush(): Promise<void> {
+  try {
+    await registerDevice();
+  } finally {
+    settlePrompt();
+  }
+}
+
+async function registerDevice(): Promise<void> {
   // Simulators/emulators can't receive remote push.
   if (!Device.isDevice) return;
 
@@ -54,6 +74,7 @@ async function registerForPush(): Promise<void> {
   if (status !== 'granted' && canAskAgain) {
     ({ status } = await Notifications.requestPermissionsAsync());
   }
+  settlePrompt();
   if (status !== 'granted') return;
 
   const projectId = (Constants.expoConfig?.extra as { eas?: { projectId?: string } } | undefined)

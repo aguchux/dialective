@@ -17,7 +17,7 @@ import { usePublicSettings, useUnreadCount } from '@/lib/queries';
 import { radius, space, useTheme } from '@/theme';
 
 /**
- * Home, Training, Recordings, Earnings, Wallet and Profile, with no tab bar: one
+ * Home, Trainings, Recordings, Earnings, Wallet and Profile, with no tab bar: one
  * centre launcher floats over every screen (same design as CrowdCTV). A tap
  * opens a ring of everything the app does (spin it for more); a long press
  * offers the quick ways to start.
@@ -103,6 +103,7 @@ function AppLauncher({ state, navigateToTab }: BottomTabBarProps) {
     if (route && route.name !== current) navigateToTab(route.key);
   };
   const train = () => router.push('/train');
+  const startTraining = () => router.push('/start-training');
   const invite = () => {
     if (!user) return;
     void Share.share({
@@ -122,10 +123,16 @@ function AppLauncher({ state, navigateToTab }: BottomTabBarProps) {
       key: 'train',
       icon: 'mic',
       label: 'Train',
-      run: tab('training'),
+      run: startTraining,
       tone: 'primary',
-      active: current === 'training',
       disabled: user?.onAuditHold,
+    },
+    {
+      key: 'trainings',
+      icon: 'bar-chart',
+      label: 'Trainings',
+      run: tab('training'),
+      active: current === 'training',
     },
     { key: 'home', icon: 'home', label: 'Home', run: tab('index'), active: current === 'index' },
     {

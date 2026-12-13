@@ -95,9 +95,11 @@ src/app/            Expo Router routes only
   _layout.tsx       providers + Stack.Protected guards (signed out / onboarding / app)
   (auth)/           login, register, verify-otp, forgot-password
   onboarding.tsx    country / dialect / subdialect
-  (tabs)/           Home (metrics), Training (task picker + recent), Recordings
+  (tabs)/           Home (metrics), Trainings (metrics + recent), Recordings
                     (words and conversations), Earnings, Wallet, Profile;
                     _layout.tsx swaps the tab bar for the centre launcher
+  start-training.tsx  task picker (words/sentences, conversation, validation)
+  transactions.tsx, earnings-history.tsx  full ledgers (search, CSV, infinite)
   train.tsx         full-screen word/sentence training loop
   conversation.tsx  full-screen Domain Conversation loop
   validate.tsx      full-screen Dialect Validation loop

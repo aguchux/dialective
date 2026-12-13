@@ -5,15 +5,14 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '@/auth/AuthProvider';
 import { AppHeader } from '@/components/AppHeader';
-import { LedgerRow } from '@/components/LedgerRow';
-import { SectionTitle } from '@/components/ListControls';
 import { Line } from '@/components/Metric';
 import { useLauncherClearance } from '@/components/launcher';
 import { Badge, Body, Button, Card, ErrorBanner, Screen } from '@/components/ui';
+import { RecentLedger } from '@/features/wallet/RecentLedger';
 import { errorMessage } from '@/lib/errors';
 import { formatDl, formatMoney, humanizeEnum } from '@/lib/format';
 import { openWeb } from '@/lib/links';
-import { useDashboard, usePayoutAccounts } from '@/lib/queries';
+import { useDashboard, usePayoutAccounts, useWalletActivity } from '@/lib/queries';
 import { radius, space, useTheme } from '@/theme';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -30,10 +29,12 @@ export default function WalletScreen() {
   const { user, refreshUser } = useAuth();
   const dashboard = useDashboard();
   const payouts = usePayoutAccounts();
+  const activity = useWalletActivity();
 
   const refetchAll = useCallback(() => {
     void dashboard.refetch();
     void payouts.refetch();
+    void activity.refetch();
     void refreshUser();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- refetch fns are stable
   }, []);
@@ -124,12 +125,12 @@ export default function WalletScreen() {
         />
       </Card>
 
-      <SectionTitle title="Recent activity" onSeeAll={() => router.push('/tokens')} />
-      {d?.recentActivity.length ? (
-        d.recentActivity.slice(0, 5).map((item) => <LedgerRow key={item.id} item={item} />)
-      ) : (
-        <Body muted>{dashboard.isLoading ? 'Loading…' : 'No activity yet.'}</Body>
-      )}
+      <RecentLedger
+        title="Recent activity"
+        query={activity}
+        onSeeMore={() => router.push('/transactions')}
+        emptyText="No activity yet."
+      />
     </Screen>
   );
 }

@@ -75,7 +75,7 @@ export default function HomeScreen() {
         <Button
           label="Start training"
           variant="secondary"
-          onPress={() => router.navigate('/training')}
+          onPress={() => router.push('/start-training')}
           disabled={user?.onAuditHold}
           icon={<Ionicons name="mic" size={18} color={t.ink} />}
         />
