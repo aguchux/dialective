@@ -7,6 +7,7 @@ import { useAuth } from '@/auth/AuthProvider';
 import { useFeedback } from '@/components/feedback';
 import { SubHeader } from '@/components/SubHeader';
 import { describeAccount as describe } from '@/features/payouts/account-label';
+import { AccountBrandIcon } from '@/features/payouts/BrandIcon';
 import { Badge, Body, Button, Card, ErrorBanner, Screen } from '@/components/ui';
 import { api } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
@@ -97,6 +98,7 @@ export default function PayoutAccountsScreen() {
         return (
           <Card key={account.id}>
             <View style={{ flexDirection: 'row', gap: space.sm, alignItems: 'center' }}>
+              <AccountBrandIcon account={account} size={32} />
               <Text style={{ flex: 1, color: t.ink, fontSize: 16, fontWeight: '900' }}>
                 {title}
               </Text>

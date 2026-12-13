@@ -276,6 +276,8 @@ The **Dial token pool** — a pegged internal credit (`TOKEN_USD_RATE`) that tra
 
 **KYC gate:** `services/api/src/kyc/` (Didit provider) verifies identity before payouts above a threshold are allowed to proceed — see the KYC module for the exact gating logic before assuming a payout can always go straight through.
 
+**Brand logos:** every surface that names a payment brand (gateway, coin, chain, mobile-money operator, account kind) draws it with `frontend/components/payments/PaymentBrandIcon.tsx` (`PaymentBrandIcon`, `CryptoPairIcon`, and the `brandFor*` mappers from provider tags, payout methods, payout accounts, assets and networks), so a trainer or an admin can tell the rail at a glance. The app mirrors it in `mobile/src/features/payouts/{brands.ts,BrandIcon.tsx}`. Artwork lives in `frontend/public/{brands,crypto}/` and `mobile/assets/brands/`; add a new brand there and in both mappers, not as a one-off inline icon.
+
 **Not built:** on-chain settlement, multi-chain address selection beyond what NOWPayments' hosted invoice UI offers.
 
 ### Tokenomics and reserve accounting (`services/api/src/tokenomics/`)

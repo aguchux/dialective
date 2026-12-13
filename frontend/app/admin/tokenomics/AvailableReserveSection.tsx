@@ -1,5 +1,6 @@
 'use client';
 
+import { PaymentBrandIcon, brandForProvider } from '@/components/payments/PaymentBrandIcon';
 import { formatCompactUsd } from '@/lib/format';
 import { TokenomicsStatus } from '@/store/api';
 
@@ -74,7 +75,12 @@ export function AvailableReserveSection({ status }: { status: TokenomicsStatus }
                 key={`${row.provider}:${row.currency}`}
                 className="border-b border-line last:border-0"
               >
-                <td className="px-4 py-3">{PROVIDER_LABELS[row.provider] ?? row.provider}</td>
+                <td className="px-4 py-3">
+                  <span className="flex items-center gap-2">
+                    <ProviderLogo provider={row.provider} />
+                    {PROVIDER_LABELS[row.provider] ?? row.provider}
+                  </span>
+                </td>
                 <td className="px-4 py-3">{row.currency}</td>
                 <td className="px-4 py-3">
                   {row.balanceRaw} {row.currency}
@@ -88,4 +94,9 @@ export function AvailableReserveSection({ status }: { status: TokenomicsStatus }
       </div>
     </section>
   );
+}
+
+function ProviderLogo({ provider }: { provider: string }) {
+  const brand = brandForProvider(provider);
+  return brand ? <PaymentBrandIcon brand={brand} decorative size={18} /> : null;
 }

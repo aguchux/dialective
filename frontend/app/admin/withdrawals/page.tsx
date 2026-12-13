@@ -2,6 +2,14 @@
 
 import { FormEvent, useEffect, useState } from 'react';
 import { AdminShell } from '@/components/admin/AdminShell';
+import {
+  CryptoPairIcon,
+  PAYMENT_BRAND_LABELS,
+  PaymentBrandIcon,
+  brandForMobileNetwork,
+  brandForPayoutMethod,
+  brandForProvider,
+} from '@/components/payments/PaymentBrandIcon';
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from '@/components/ui/Dialog';
 import { ActionButton } from '@/components/ui/ActionButton';
 import {
@@ -409,7 +417,12 @@ function WithdrawalRow({
       <td className="px-4 py-3">
         {withdrawal.tokenAmount} DL
         {isCrypto ? (
-          <p className="text-xs text-muted">
+          <p className="flex items-center gap-1 text-xs text-muted">
+            <CryptoPairIcon
+              asset={withdrawal.destinationCurrency}
+              network={withdrawal.destinationNetwork}
+              size={16}
+            />
             {withdrawal.usdtAmount} {withdrawal.destinationCurrency}
           </p>
         ) : withdrawal.fiatAmount ? (
@@ -436,7 +449,15 @@ function WithdrawalRow({
                 ''
               }
             />
-            <p className="font-sans text-xs text-muted">
+            <p className="flex items-center gap-1.5 font-sans text-xs text-muted">
+              <PaymentBrandIcon
+                brand={
+                  withdrawal.payoutMethod === 'MOBILE_MONEY'
+                    ? brandForMobileNetwork(withdrawal.destinationMobileNetwork)
+                    : brandForPayoutMethod(withdrawal.payoutMethod)
+                }
+                size={16}
+              />
               {withdrawal.destinationBankName ??
                 withdrawal.destinationMobileNetwork ??
                 withdrawal.payoutMethod}
@@ -446,12 +467,19 @@ function WithdrawalRow({
         ) : (
           <>
             <CopyableValue value={withdrawal.destinationAddress ?? ''} />
-            <p className="font-sans text-xs text-muted">{withdrawal.destinationNetwork}</p>
+            <p className="flex items-center gap-1.5 font-sans text-xs text-muted">
+              <CryptoPairIcon
+                asset={withdrawal.destinationCurrency}
+                network={withdrawal.destinationNetwork}
+                size={16}
+              />
+              {withdrawal.destinationNetwork}
+            </p>
           </>
         )}
       </td>
       <td className="px-4 py-3 text-xs text-muted">
-        <p className="font-bold text-ink">{withdrawal.provider ?? '—'}</p>
+        <ProviderName provider={withdrawal.provider} />
         {withdrawal.providerPayoutId ? (
           <>
             <p className="font-mono">{withdrawal.providerPayoutId}</p>
@@ -876,5 +904,18 @@ function WithdrawalCancelDialog({ withdrawal }: { withdrawal: AdminWithdrawalReq
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** The payout provider with its logo, so the rail is recognisable at a glance. */
+function ProviderName({ provider }: { provider: string | null | undefined }) {
+  const brand = brandForProvider(provider);
+  if (!provider) return <p className="font-bold text-ink">—</p>;
+  return (
+    <p className="flex items-center gap-1.5 font-bold text-ink">
+      {brand && <PaymentBrandIcon brand={brand} decorative size={16} />}
+      {brand ? PAYMENT_BRAND_LABELS[brand] : provider}
+      {provider.endsWith('-v4') && <span className="text-xs font-semibold text-muted">v4</span>}
+    </p>
   );
 }

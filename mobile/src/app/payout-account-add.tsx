@@ -7,6 +7,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '@/auth/AuthProvider';
 import { useFeedback } from '@/components/feedback';
 import { Chips } from '@/components/ListControls';
+import { BrandIcon } from '@/features/payouts/BrandIcon';
+import { brandForAsset, brandForMobileNetwork, brandForNetwork } from '@/features/payouts/brands';
 import { SelectField } from '@/components/SelectField';
 import { SubHeader } from '@/components/SubHeader';
 import { Body, Button, Card, Checkbox, ErrorBanner, Field, Screen } from '@/components/ui';
@@ -182,16 +184,17 @@ export default function AddPayoutAccountScreen() {
                   },
                 ]}
               >
-                <Ionicons
-                  name={
+                <BrandIcon
+                  brand={
                     option.method === 'crypto'
-                      ? 'logo-usd'
-                      : option.method.endsWith('momo')
-                        ? 'phone-portrait'
-                        : 'business'
+                      ? 'usdt'
+                      : option.method === 'fw-bank' || option.method === 'fw-momo'
+                        ? 'flutterwave'
+                        : option.method.endsWith('momo')
+                          ? 'mobile-money'
+                          : 'bank'
                   }
-                  size={24}
-                  color={t.accent}
+                  size={32}
                 />
                 <View style={{ flex: 1 }}>
                   <Text style={{ color: t.ink, fontSize: 16, fontWeight: '800' }}>
@@ -261,7 +264,11 @@ export default function AddPayoutAccountScreen() {
                 <View style={{ gap: space.xs }}>
                   <Text style={{ color: t.ink, fontWeight: '700' }}>Network</Text>
                   <Chips
-                    options={MOBILE_MONEY_NETWORKS.map((n) => ({ key: n, label: n }))}
+                    options={MOBILE_MONEY_NETWORKS.map((n) => ({
+                      key: n,
+                      label: n,
+                      icon: <BrandIcon brand={brandForMobileNetwork(n)} size={20} />,
+                    }))}
                     value={network}
                     onChange={setNetwork}
                   />
@@ -289,7 +296,14 @@ export default function AddPayoutAccountScreen() {
               <View style={{ gap: space.xs }}>
                 <Text style={{ color: t.ink, fontWeight: '700' }}>Coin</Text>
                 <Chips
-                  options={assets.map((a) => ({ key: a, label: a }))}
+                  options={assets.map((a) => {
+                    const brand = brandForAsset(a);
+                    return {
+                      key: a,
+                      label: a,
+                      icon: brand ? <BrandIcon brand={brand} size={20} /> : null,
+                    };
+                  })}
                   value={asset}
                   onChange={(a) => {
                     setAsset(a);
@@ -300,7 +314,14 @@ export default function AddPayoutAccountScreen() {
               <View style={{ gap: space.xs }}>
                 <Text style={{ color: t.ink, fontWeight: '700' }}>Network</Text>
                 <Chips
-                  options={chains.map((c) => ({ key: c, label: c }))}
+                  options={chains.map((c) => {
+                    const brand = brandForNetwork(c);
+                    return {
+                      key: c,
+                      label: c,
+                      icon: brand ? <BrandIcon brand={brand} size={20} /> : null,
+                    };
+                  })}
                   value={chain}
                   onChange={setChain}
                 />

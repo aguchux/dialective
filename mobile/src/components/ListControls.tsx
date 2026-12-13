@@ -62,7 +62,8 @@ export function Chips<K extends string>({
   value,
   onChange,
 }: {
-  options: readonly { key: K; label: string }[];
+  /** `icon` is drawn before the label, e.g. a payment brand's logo. */
+  options: readonly { key: K; label: string; icon?: ReactNode }[];
   value: K;
   onChange: (next: K) => void;
 }) {
@@ -89,6 +90,7 @@ export function Chips<K extends string>({
               },
             ]}
           >
+            {option.icon}
             <Text style={{ color: selected ? t.onAccent : t.ink, fontWeight: '800' }}>
               {option.label}
             </Text>
@@ -201,6 +203,9 @@ const styles = StyleSheet.create({
   searchInput: { flex: 1, fontSize: 16, paddingVertical: space.sm },
   chips: { flexDirection: 'row', gap: space.sm },
   chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     borderWidth: 1,
     borderRadius: radius.pill,
     paddingHorizontal: space.md,

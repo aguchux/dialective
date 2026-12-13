@@ -6,6 +6,7 @@ import {
   useGetPlatformSettingsQuery,
   useUpdatePlatformSettingsMutation,
 } from '@/store/api';
+import { PaymentBrandIcon } from '@/components/payments/PaymentBrandIcon';
 import { ActionButton } from '@/components/ui/ActionButton';
 
 const inputClass =
@@ -106,7 +107,10 @@ export function WithdrawalSettingsPanel() {
   return (
     <section className="grid gap-4 rounded-lg border border-line bg-white p-5 shadow-[0_2px_8px_rgba(27,31,27,0.05)]">
       <div className="grid gap-1">
-        <h2 className="text-2xl leading-snug">Crypto Withdrawals</h2>
+        <h2 className="flex items-center gap-2.5 text-2xl leading-snug">
+          <PaymentBrandIcon brand="nowpayments" decorative size={28} />
+          Crypto Withdrawals
+        </h2>
         <p className="leading-relaxed text-muted">
           Controls for the NOWPayments payout automation -- admin approval and provider submission
           remain separate, manual steps regardless of these settings; see the Withdrawals page to
@@ -197,7 +201,10 @@ export function WithdrawalSettingsPanel() {
                 type="checkbox"
               />
               <span>
-                <span className="block font-bold">Bank Transfer (free-entry payout) enabled</span>
+                <span className="flex items-center gap-2 font-bold">
+                  <PaymentBrandIcon brand="bank" decorative size={18} />
+                  Bank Transfer (free-entry payout) enabled
+                </span>
                 <span className="mt-1 block text-sm leading-relaxed text-muted">
                   Off by default. When on, trainers can add a payout account by typing their own
                   bank name and account number directly, without Flutterwave verifying it -- there

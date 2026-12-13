@@ -10,6 +10,7 @@ import { useFeedback } from '@/components/feedback';
 import { SubHeader } from '@/components/SubHeader';
 import { Badge, Body, Button, Card, ErrorBanner, Field, Screen } from '@/components/ui';
 import { describeAccount } from '@/features/payouts/account-label';
+import { AccountBrandIcon, BrandIcon } from '@/features/payouts/BrandIcon';
 import {
   amountProblem,
   needsKyc,
@@ -177,16 +178,11 @@ export default function WithdrawScreen() {
                 },
               ]}
             >
-              <Ionicons
-                name={
-                  r.rail === 'bank'
-                    ? 'business'
-                    : r.rail === 'mobile-money'
-                      ? 'phone-portrait'
-                      : 'logo-usd'
+              <BrandIcon
+                brand={
+                  r.rail === 'stablecoin' ? 'usdt' : r.rail === 'bank' ? 'bank' : 'mobile-money'
                 }
-                size={20}
-                color={t.accent}
+                size={28}
               />
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={[styles.optionTitle, { color: t.ink }]}>{r.title}</Text>
@@ -238,6 +234,7 @@ export default function WithdrawScreen() {
                       },
                     ]}
                   >
+                    <AccountBrandIcon account={a} size={28} />
                     <View style={{ flex: 1, gap: 2 }}>
                       <Text style={[styles.optionTitle, { color: t.ink }]}>{title}</Text>
                       {detail ? (

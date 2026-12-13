@@ -46,6 +46,13 @@ import {
   WalletCards,
 } from 'lucide-react';
 import { BrandLogo } from '@/components/BrandLogo';
+import {
+  CryptoPairIcon,
+  PaymentBrandIcon,
+  brandForMobileNetwork,
+  brandForPayoutAccount,
+  type PaymentBrand,
+} from '@/components/payments/PaymentBrandIcon';
 import { ActionButton } from '@/components/ui/ActionButton';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import { Dialog, DialogContent, DialogTrigger } from '@/components/ui/Dialog';
@@ -310,11 +317,7 @@ export function TrainerDashboard({ forcedView }: { forcedView?: DashboardView } 
     // Only meaningful while recording costs something. With the training
     // economy off the task is free, so a low balance is no reason to stop
     // someone starting it.
-    if (
-      trainingEconomyEnabled &&
-      data &&
-      Number(data.balance) < Number(data.taskTokenCost)
-    ) {
+    if (trainingEconomyEnabled && data && Number(data.balance) < Number(data.taskTokenCost)) {
       setLowBalanceOpen(true);
       return;
     }
@@ -3948,12 +3951,23 @@ function ProfileView({ session, update }: { session: Session; update: SessionUpd
                   className="flex items-center justify-between gap-3 rounded-lg border border-line bg-surface px-3 py-2.5"
                 >
                   <div className="grid gap-0.5 overflow-hidden">
-                    <span className="truncate font-extrabold text-ink">
+                    <span className="flex items-center gap-2 truncate font-extrabold text-ink">
+                      {account.type === 'STABLECOIN_WALLET' ? (
+                        <CryptoPairIcon
+                          asset={account.stablecoinAsset}
+                          network={account.stablecoinNetwork}
+                          size={20}
+                        />
+                      ) : (
+                        <PaymentBrandIcon brand={brandForPayoutAccount(account)} size={20} />
+                      )}
                       {account.type === 'BANK'
                         ? (account.bankName ?? account.bankCode)
                         : account.type === 'MOBILE_MONEY'
                           ? account.mobileMoneyNetwork
-                          : 'Stripe Connect'}
+                          : account.type === 'STABLECOIN_WALLET'
+                            ? `${account.stablecoinAsset} (${account.stablecoinNetwork})`
+                            : 'Stripe Connect'}
                       {account.isDefault && (
                         <span className="ml-2 rounded-md bg-accent-soft px-2 py-0.5 text-xs font-extrabold text-accent-dark">
                           Default
@@ -3966,9 +3980,11 @@ function ProfileView({ session, update }: { session: Session; update: SessionUpd
                         ? account.accountNumberMasked
                         : account.type === 'MOBILE_MONEY'
                           ? account.mobileMoneyNumberMasked
-                          : account.stripePayoutsEnabled
-                            ? 'Onboarding complete'
-                            : 'Onboarding not finished yet'}
+                          : account.type === 'STABLECOIN_WALLET'
+                            ? account.walletAddressMasked
+                            : account.stripePayoutsEnabled
+                              ? 'Onboarding complete'
+                              : 'Onboarding not finished yet'}
                     </span>
                   </div>
                   <button
@@ -4674,7 +4690,10 @@ function FundTokensDialog({
         >
           <div className="grid gap-4">
             <div className="grid gap-1 rounded-lg border border-line bg-surface p-4">
-              <span className="text-xs font-bold uppercase tracking-wide text-muted">Bank</span>
+              <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-muted">
+                <PaymentBrandIcon brand="flutterwave" decorative size={14} />
+                Bank · via Flutterwave
+              </span>
               <span className="font-extrabold text-ink">{virtualAccount.bankName}</span>
               <span className="mt-2 text-xs font-bold uppercase tracking-wide text-muted">
                 Account number
@@ -4730,7 +4749,14 @@ function FundTokensDialog({
               pendingLabel="Opening checkout"
               type="submit"
             >
-              Continue to checkout <ArrowUpRight className="size-4" aria-hidden="true" />
+              <PaymentBrandIcon
+                brand={method === 'crypto' ? 'nowpayments' : 'flutterwave'}
+                className="rounded-[22%] bg-white"
+                decorative
+                size={20}
+              />
+              Continue to {method === 'crypto' ? 'NOWPayments' : 'Flutterwave'}{' '}
+              <ArrowUpRight className="size-4" aria-hidden="true" />
             </ActionButton>
           </form>
         </DialogContent>
@@ -4745,12 +4771,12 @@ function FundTokensDialog({
               <div className="grid grid-cols-2 gap-2">
                 {(
                   [
-                    { value: 'crypto', label: 'Stablecoin' },
-                    { value: 'fiat', label: 'Bank / Mobile Money' },
-                  ] as const
+                    { value: 'crypto', label: 'Stablecoin', brand: 'usdt' },
+                    { value: 'fiat', label: 'Bank / Mobile Money', brand: 'bank' },
+                  ] satisfies { value: 'crypto' | 'fiat'; label: string; brand: PaymentBrand }[]
                 ).map((option) => (
                   <label
-                    className={`flex min-h-11 cursor-pointer items-center justify-center rounded-lg border font-extrabold ${method === option.value ? 'border-accent bg-accent-soft text-accent' : 'border-line'}`}
+                    className={`flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border px-2 text-center font-extrabold ${method === option.value ? 'border-accent bg-accent-soft text-accent' : 'border-line'}`}
                     key={option.value}
                   >
                     <input
@@ -4760,6 +4786,7 @@ function FundTokensDialog({
                       onChange={() => setMethod(option.value)}
                       type="radio"
                     />
+                    <PaymentBrandIcon brand={option.brand} decorative size={20} />
                     {option.label}
                   </label>
                 ))}
@@ -4792,7 +4819,7 @@ function FundTokensDialog({
                 <div className="grid grid-cols-2 gap-2">
                   {(['USDT', 'USDC'] as const).map((option) => (
                     <label
-                      className={`flex min-h-11 cursor-pointer items-center justify-center rounded-lg border font-extrabold ${currency === option ? 'border-accent bg-accent-soft text-accent' : 'border-line'}`}
+                      className={`flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border font-extrabold ${currency === option ? 'border-accent bg-accent-soft text-accent' : 'border-line'}`}
                       key={option}
                     >
                       <input
@@ -4801,6 +4828,11 @@ function FundTokensDialog({
                         name="currency"
                         onChange={() => setCurrency(option)}
                         type="radio"
+                      />
+                      <PaymentBrandIcon
+                        brand={option === 'USDT' ? 'usdt' : 'usdc'}
+                        decorative
+                        size={20}
                       />
                       {option}
                     </label>
@@ -4830,12 +4862,12 @@ function FundTokensDialog({
                       <div className="grid grid-cols-2 gap-2">
                         {(
                           [
-                            { value: 'bank_transfer', label: 'Bank transfer' },
-                            { value: 'mobile_money', label: 'Mobile money' },
+                            { value: 'bank_transfer', label: 'Bank transfer', brand: 'bank' },
+                            { value: 'mobile_money', label: 'Mobile money', brand: 'mobile-money' },
                           ] as const
                         ).map((option) => (
                           <label
-                            className={`flex min-h-11 cursor-pointer items-center justify-center rounded-lg border font-extrabold ${fiatMethod === option.value ? 'border-accent bg-accent-soft text-accent' : 'border-line'}`}
+                            className={`flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border font-extrabold ${fiatMethod === option.value ? 'border-accent bg-accent-soft text-accent' : 'border-line'}`}
                             key={option.value}
                           >
                             <input
@@ -4845,6 +4877,7 @@ function FundTokensDialog({
                               onChange={() => setFiatMethod(option.value)}
                               type="radio"
                             />
+                            <PaymentBrandIcon brand={option.brand} decorative size={20} />
                             {option.label}
                           </label>
                         ))}
@@ -4852,20 +4885,31 @@ function FundTokensDialog({
                     </fieldset>
                     {fiatMethod === 'mobile_money' && (
                       <>
-                        <label className="grid gap-1.5 text-sm font-bold">
+                        <div
+                          aria-label="Network"
+                          className="grid gap-1.5 text-sm font-bold"
+                          role="group"
+                        >
                           Network
-                          <select
-                            className="min-h-11 rounded-lg border border-line bg-surface px-3 text-ink outline-none focus:border-accent"
-                            onChange={(event) => setMobileMoneyNetwork(event.target.value)}
-                            value={mobileMoneyNetwork}
-                          >
+                          <div className="grid grid-cols-2 gap-2">
                             {MOBILE_MONEY_NETWORKS.map((network) => (
-                              <option key={network} value={network}>
+                              <button
+                                aria-pressed={mobileMoneyNetwork === network}
+                                className={`flex min-h-11 items-center justify-center gap-2 rounded-lg border px-2 font-extrabold ${mobileMoneyNetwork === network ? 'border-accent bg-accent-soft text-accent' : 'border-line'}`}
+                                key={network}
+                                onClick={() => setMobileMoneyNetwork(network)}
+                                type="button"
+                              >
+                                <PaymentBrandIcon
+                                  brand={brandForMobileNetwork(network)}
+                                  decorative
+                                  size={20}
+                                />
                                 {network}
-                              </option>
+                              </button>
                             ))}
-                          </select>
-                        </label>
+                          </div>
+                        </div>
                         <label className="grid gap-1.5 text-sm font-bold">
                           Phone number
                           <input
@@ -4887,6 +4931,14 @@ function FundTokensDialog({
                 {message}
               </p>
             )}
+            <p className="flex items-center gap-2 text-xs font-semibold text-muted">
+              <PaymentBrandIcon
+                brand={method === 'crypto' ? 'nowpayments' : 'flutterwave'}
+                decorative
+                size={18}
+              />
+              Secure checkout by {method === 'crypto' ? 'NOWPayments' : 'Flutterwave'}
+            </p>
             <ActionButton
               className="min-h-11 rounded-lg bg-accent px-4 font-extrabold text-white hover:bg-accent-dark disabled:cursor-not-allowed disabled:opacity-60"
               disabled={usdAmount <= 0}
@@ -5425,12 +5477,12 @@ function WithdrawTokensDialog({
               <div className="grid grid-cols-2 gap-2">
                 {(
                   [
-                    { value: 'fiat', label: 'Bank / Mobile Money' },
-                    { value: 'crypto', label: 'Stablecoin' },
-                  ] as const
+                    { value: 'fiat', label: 'Bank / Mobile Money', brand: 'bank' },
+                    { value: 'crypto', label: 'Stablecoin', brand: 'usdt' },
+                  ] satisfies { value: 'crypto' | 'fiat'; label: string; brand: PaymentBrand }[]
                 ).map((option) => (
                   <label
-                    className={`flex min-h-11 cursor-pointer items-center justify-center rounded-lg border font-extrabold ${method === option.value ? 'border-accent bg-accent-soft text-accent' : 'border-line'}`}
+                    className={`flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border px-2 text-center font-extrabold ${method === option.value ? 'border-accent bg-accent-soft text-accent' : 'border-line'}`}
                     key={option.value}
                   >
                     <input
@@ -5440,6 +5492,7 @@ function WithdrawTokensDialog({
                       onChange={() => setMethod(option.value)}
                       type="radio"
                     />
+                    <PaymentBrandIcon brand={option.brand} decorative size={20} />
                     {option.label}
                   </label>
                 ))}
@@ -5513,7 +5566,14 @@ function WithdrawTokensDialog({
                   </label>
                 </div>
                 <label className="grid gap-1.5 text-sm font-bold">
-                  {destinationCurrency} destination address ({destinationNetwork})
+                  <span className="flex items-center gap-2">
+                    <CryptoPairIcon
+                      asset={destinationCurrency}
+                      network={destinationNetwork}
+                      size={20}
+                    />
+                    {destinationCurrency} destination address ({destinationNetwork})
+                  </span>
                   <input
                     className="min-h-11 rounded-lg border border-line bg-surface px-3 text-ink outline-none focus:border-accent"
                     onChange={(event) => {
@@ -5582,6 +5642,23 @@ function WithdrawTokensDialog({
                     </option>
                   ))}
                 </select>
+                {selectedPayoutAccount && (
+                  <span className="flex items-center gap-2 text-xs font-semibold text-muted">
+                    {selectedPayoutAccount.type === 'STABLECOIN_WALLET' ? (
+                      <CryptoPairIcon
+                        asset={selectedPayoutAccount.stablecoinAsset}
+                        network={selectedPayoutAccount.stablecoinNetwork}
+                        size={18}
+                      />
+                    ) : (
+                      <PaymentBrandIcon
+                        brand={brandForPayoutAccount(selectedPayoutAccount)}
+                        size={18}
+                      />
+                    )}
+                    {payoutAccountLabel(selectedPayoutAccount)}
+                  </span>
+                )}
                 <Link className="text-xs font-bold text-accent" href="/dashboard/payout-accounts">
                   Manage payout methods
                 </Link>

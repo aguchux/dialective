@@ -1,10 +1,17 @@
 'use client';
 
 import { FormEvent, useState } from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
-import { ArrowLeft, ArrowRight, Banknote, Smartphone, Wallet } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Banknote, Smartphone } from 'lucide-react';
+import {
+  CryptoPairIcon,
+  PaymentBrandIcon,
+  brandForAsset,
+  brandForMobileNetwork,
+  brandForNetwork,
+  brandForPayoutAccount,
+} from '@/components/payments/PaymentBrandIcon';
 import { ActionButton } from '@/components/ui/ActionButton';
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from '@/components/ui/Dialog';
 import { SearchableSelect } from '@/components/ui/SearchableSelect';
@@ -34,34 +41,10 @@ const NETWORK_LABELS: Record<StablecoinNetwork, string> = {
   POLYGON: 'Polygon',
 };
 
-// Every file here is a circular brand badge at its own native resolution
-// (256-600px) -- CryptoIcon below is what enforces one consistent rendered
-// size everywhere they're used, rather than re-exporting raw pixel sizes.
-const ASSET_ICON_SRC: Record<(typeof STABLECOIN_ASSETS)[number], string> = {
-  USDT: '/crypto/usdt.png',
-  USDC: '/crypto/usdc.png',
-};
-
-const NETWORK_ICON_SRC: Record<StablecoinNetwork, string> = {
-  TRC20: '/crypto/tron.png',
-  ERC20: '/crypto/ethereum.png',
-  BEP20: '/crypto/binance.png',
-  SOL: '/crypto/solana.png',
-  POLYGON: '/crypto/polygon.png',
-};
-
-/** Renders any crypto/*.png brand badge at one fixed, consistent size regardless of its native resolution. */
-function CryptoIcon({ src, alt, size = 28 }: { src: string; alt: string; size?: number }) {
-  return (
-    <Image
-      alt={alt}
-      className="shrink-0 rounded-full"
-      height={size}
-      src={src}
-      style={{ width: size, height: size }}
-      width={size}
-    />
-  );
+/** Coin and chain logos at one fixed size; see components/payments/PaymentBrandIcon. */
+function CryptoIcon({ code, size = 28 }: { code: string; size?: number }) {
+  const brand = brandForAsset(code) ?? brandForNetwork(code);
+  return brand ? <PaymentBrandIcon brand={brand} decorative size={size} /> : null;
 }
 
 // Mirrors NOWPayments' own wallet_regex per network (see backend
@@ -209,15 +192,15 @@ export default function PayoutAccountsPage() {
           >
             <div className="flex items-center justify-between gap-2">
               <p className="flex items-center gap-2 font-extrabold">
-                <span className="grid size-6 shrink-0 place-items-center rounded-md border border-line bg-white">
-                  {account.type === 'STRIPE_CONNECT' ? (
-                    <StripeIcon className="size-4" />
-                  ) : account.type === 'STABLECOIN_WALLET' ? (
-                    <Wallet className="size-4" aria-hidden="true" />
-                  ) : (
-                    <FlutterwaveIcon className="size-4" />
-                  )}
-                </span>
+                {account.type === 'STABLECOIN_WALLET' ? (
+                  <CryptoPairIcon
+                    asset={account.stablecoinAsset}
+                    network={account.stablecoinNetwork}
+                    size={24}
+                  />
+                ) : (
+                  <PaymentBrandIcon brand={brandForPayoutAccount(account)} size={24} />
+                )}
                 {account.type === 'BANK'
                   ? (account.bankName ?? account.bankCode)
                   : account.type === 'MOBILE_MONEY'
@@ -226,6 +209,12 @@ export default function PayoutAccountsPage() {
                       ? `${account.stablecoinAsset} (${account.stablecoinNetwork})`
                       : 'Stripe Connect'}
               </p>
+              {account.provider === 'flutterwave' && (
+                <span className="ml-auto inline-flex items-center gap-1 text-xs font-bold text-muted">
+                  <PaymentBrandIcon brand="flutterwave" decorative size={14} />
+                  Verified via Flutterwave
+                </span>
+              )}
               {account.isDefault && (
                 <span className="rounded-md bg-accent-soft px-2.5 py-1 text-xs font-extrabold text-accent-dark">
                   Default
@@ -709,7 +698,7 @@ function AddPayoutAccountDialog({
             {flutterwaveAvailable && (
               <ProviderCard
                 description="Bank transfer or mobile money, sent directly to a local account via Flutterwave."
-                icon={<FlutterwaveIcon className="size-7" />}
+                icon={<PaymentBrandIcon brand="flutterwave" decorative size={28} />}
                 onClick={() => goToDetailsStep('FLUTTERWAVE')}
                 title="Flutterwave"
               />
@@ -717,7 +706,7 @@ function AddPayoutAccountDialog({
             {stripeEnabled && (
               <ProviderCard
                 description="Connect a Stripe account -- Stripe securely collects and verifies your bank details on their own page."
-                icon={<StripeIcon className="size-7" />}
+                icon={<PaymentBrandIcon brand="stripe" decorative size={28} />}
                 onClick={() => goToDetailsStep('STRIPE_CONNECT')}
                 title="Stripe"
               />
@@ -725,7 +714,7 @@ function AddPayoutAccountDialog({
             {cryptoEnabled && (
               <ProviderCard
                 description="Withdraw to your own USDT or USDC wallet -- choose from TRC20, ERC20, BEP20, Solana, or Polygon, works from any country."
-                icon={<Wallet className="size-7" aria-hidden="true" />}
+                icon={<CryptoPairIcon asset="USDT" network="BEP20" size={28} />}
                 onClick={() => goToDetailsStep('CRYPTO_WALLET')}
                 title="Crypto Payment"
               />
@@ -733,7 +722,7 @@ function AddPayoutAccountDialog({
             {platformPayoutEnabled && (
               <ProviderCard
                 description="Enter your own bank name and account number directly -- not verified with your bank, works from any country. A confirmation code is required before it's saved."
-                icon={<Banknote className="size-7" aria-hidden="true" />}
+                icon={<PaymentBrandIcon brand="bank" decorative size={28} />}
                 onClick={() => goToDetailsStep('PLATFORM_PAYOUT')}
                 title="Bank Transfer"
               />
@@ -766,7 +755,7 @@ function AddPayoutAccountDialog({
                       onChange={() => selectStablecoinAsset(asset)}
                       type="radio"
                     />
-                    <CryptoIcon alt={asset} src={ASSET_ICON_SRC[asset]} />
+                    <CryptoIcon code={asset} />
                     {asset}
                   </label>
                 ))}
@@ -787,11 +776,7 @@ function AddPayoutAccountDialog({
                       onChange={() => setStablecoinNetwork(network)}
                       type="radio"
                     />
-                    <CryptoIcon
-                      alt={NETWORK_LABELS[network]}
-                      size={24}
-                      src={NETWORK_ICON_SRC[network]}
-                    />
+                    <CryptoIcon code={network} size={24} />
                     {NETWORK_LABELS[network]}
                   </label>
                 ))}
@@ -853,7 +838,7 @@ function AddPayoutAccountDialog({
           <form className="grid gap-3" onSubmit={handleWalletSubmit}>
             <p className="flex flex-wrap items-center gap-1.5 text-sm text-muted">
               Confirming
-              <CryptoIcon alt={stablecoinAsset} size={20} src={ASSET_ICON_SRC[stablecoinAsset]} />
+              <CryptoPairIcon asset={stablecoinAsset} network={stablecoinNetwork} size={20} />
               <span className="font-bold text-ink">
                 {stablecoinAsset} ({NETWORK_LABELS[stablecoinNetwork]})
               </span>
@@ -1006,20 +991,31 @@ function AddPayoutAccountDialog({
 
                 {flutterwaveType === 'MOBILE_MONEY' && (
                   <>
-                    <label className="grid gap-1.5 text-sm font-bold">
+                    <div
+                      className="grid gap-1.5 text-sm font-bold"
+                      role="group"
+                      aria-label="Network"
+                    >
                       Network
-                      <select
-                        className={inputClass}
-                        onChange={(event) => setMobileMoneyNetwork(event.target.value)}
-                        value={mobileMoneyNetwork}
-                      >
+                      <span className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                         {MOBILE_MONEY_NETWORKS.map((network) => (
-                          <option key={network} value={network}>
+                          <button
+                            aria-pressed={mobileMoneyNetwork === network}
+                            className={`flex min-h-11 items-center justify-center gap-2 rounded-lg border px-2 font-extrabold ${mobileMoneyNetwork === network ? 'border-accent bg-accent-soft text-accent' : 'border-line'}`}
+                            key={network}
+                            onClick={() => setMobileMoneyNetwork(network)}
+                            type="button"
+                          >
+                            <PaymentBrandIcon
+                              brand={brandForMobileNetwork(network)}
+                              decorative
+                              size={22}
+                            />
                             {network}
-                          </option>
+                          </button>
                         ))}
-                      </select>
-                    </label>
+                      </span>
+                    </div>
                     <label className="grid gap-1.5 text-sm font-bold">
                       Phone number
                       <input
@@ -1126,39 +1122,5 @@ function ProviderCard({
       </span>
       <ArrowRight className="ml-auto mt-2 size-4 shrink-0 text-muted" aria-hidden="true" />
     </button>
-  );
-}
-
-/** Flutterwave's brand mark (the "star" logomark, no wordmark -- reads cleanly at small sizes). */
-function FlutterwaveIcon({ className = 'size-5' }: { className?: string }) {
-  return (
-    <svg aria-hidden="true" className={className} viewBox="0 0 32 32">
-      <rect fill="#F5A623" height="32" rx="7" width="32" />
-      <path
-        d="M16 6.5c1.1 2.4 2.9 4.1 5.3 5.2-2.4 1.1-4.2 2.9-5.3 5.3-1.1-2.4-2.9-4.2-5.3-5.3 2.4-1.1 4.2-2.8 5.3-5.2Z"
-        fill="#fff"
-      />
-      <path
-        d="M22.5 17c.7 1.5 1.8 2.6 3.3 3.3-1.5.7-2.6 1.8-3.3 3.3-.7-1.5-1.8-2.6-3.3-3.3 1.5-.7 2.6-1.8 3.3-3.3Z"
-        fill="#fff"
-      />
-      <path
-        d="M9 18c.6 1.3 1.6 2.3 2.9 2.9-1.3.6-2.3 1.6-2.9 2.9-.6-1.3-1.6-2.3-2.9-2.9 1.3-.6 2.3-1.6 2.9-2.9Z"
-        fill="#fff"
-      />
-    </svg>
-  );
-}
-
-/** Stripe's brand mark (the "S" ribbon on the brand purple). */
-function StripeIcon({ className = 'size-5' }: { className?: string }) {
-  return (
-    <svg aria-hidden="true" className={className} viewBox="0 0 32 32">
-      <rect fill="#635BFF" height="32" rx="7" width="32" />
-      <path
-        d="M14.6 13.4c0-.7.6-1 1.6-1 1.4 0 3.2.4 4.6 1.2v-4.4c-1.5-.6-3-.9-4.6-.9-3.8 0-6.3 2-6.3 5.3 0 5.1 7.1 4.3 7.1 6.6 0 .8-.7 1.1-1.7 1.1-1.5 0-3.5-.6-5.1-1.5v4.5c1.7.7 3.4 1 5.1 1 3.9 0 6.5-1.9 6.5-5.3 0-5.5-7.2-4.5-7.2-6.6Z"
-        fill="#fff"
-      />
-    </svg>
   );
 }

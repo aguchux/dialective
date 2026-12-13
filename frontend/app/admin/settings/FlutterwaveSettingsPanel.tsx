@@ -6,6 +6,7 @@ import {
   useGetPlatformSettingsQuery,
   useUpdatePlatformSettingsMutation,
 } from '@/store/api';
+import { PaymentBrandIcon } from '@/components/payments/PaymentBrandIcon';
 import { ActionButton } from '@/components/ui/ActionButton';
 import { CurrencyPicker, CurrencyPickerOption } from '@/components/admin/CurrencyPicker';
 
@@ -68,7 +69,10 @@ export function FlutterwaveSettingsPanel() {
   return (
     <section className="grid gap-4 rounded-lg border border-line bg-white p-5 shadow-[0_2px_8px_rgba(27,31,27,0.05)]">
       <div className="grid gap-1">
-        <h2 className="text-2xl leading-snug">Flutterwave (Fiat)</h2>
+        <h2 className="flex items-center gap-2.5 text-2xl leading-snug">
+          <PaymentBrandIcon brand="flutterwave" decorative size={28} />
+          Flutterwave (Fiat)
+        </h2>
         <p className="leading-relaxed text-muted">
           Controls for the Flutterwave fiat rail -- bank transfer and mobile money funding and
           trainer payouts. Admin approval and provider submission remain separate, manual steps

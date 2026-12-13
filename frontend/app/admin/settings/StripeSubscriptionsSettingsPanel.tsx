@@ -1,5 +1,6 @@
 'use client';
 
+import { PaymentBrandIcon } from '@/components/payments/PaymentBrandIcon';
 import { useEffect, useState } from 'react';
 import { Check, Plus, X } from 'lucide-react';
 import {
@@ -597,7 +598,10 @@ function StripePayoutsSettingsPanel() {
   return (
     <section className="grid gap-4 rounded-lg border border-line bg-white p-5 shadow-[0_2px_8px_rgba(27,31,27,0.05)]">
       <div className="grid gap-1">
-        <h2 className="text-2xl leading-snug">Stripe Connect (Trainer Payouts)</h2>
+        <h2 className="flex items-center gap-2.5 text-2xl leading-snug">
+          <PaymentBrandIcon brand="stripe" decorative size={28} />
+          Stripe Connect (Trainer Payouts)
+        </h2>
         <p className="leading-relaxed text-muted">
           Controls the Stripe Connect Express payout rail -- an alternative to Flutterwave for
           trainers who prefer Stripe. Trainers complete onboarding (identity + bank account) on
@@ -672,7 +676,10 @@ export function StripeSubscriptionsSettingsPanel() {
 
       <section className="grid gap-4 rounded-lg border border-line bg-white p-5 shadow-[0_2px_8px_rgba(27,31,27,0.05)]">
         <div className="grid gap-1">
-          <h2 className="text-2xl leading-snug">Stripe Keys</h2>
+          <h2 className="flex items-center gap-2.5 text-2xl leading-snug">
+            <PaymentBrandIcon brand="stripe" decorative size={28} />
+            Stripe Keys
+          </h2>
           <p className="leading-relaxed text-muted">
             Credentials for the Voice Stream Stripe integration. Encrypted at rest and never shown
             again after saving.

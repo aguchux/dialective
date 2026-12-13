@@ -123,7 +123,7 @@ src/features/training/  recorder hook, upload, QRAC sheet, shared task UI, pure 
 src/features/recordings/  shared recording list with playback (Recordings, Scores)
 src/features/licence/  VDCL rules + tests (consent wording mirrors the web), nudge card, certificate sharing
 src/features/wallet/    ledger list ("smart table"), ledger labels and filter chips, withdraw rules + tests, Withdraw chip
-src/features/payouts/   payout-account rules + tests
+src/features/payouts/   payout-account rules + tests, brand logos (BrandIcon; brands.ts mirrors the web's PaymentBrandIcon)
 src/features/phone/     WhatsApp peer verification
 src/features/profile/   avatar pick + upload
 src/features/notifications/  push registration, link target
