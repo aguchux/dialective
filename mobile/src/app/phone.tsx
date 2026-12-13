@@ -1,12 +1,12 @@
 import { useCallback, useState } from 'react';
 
 import { useAuth } from '@/auth/AuthProvider';
+import { useFeedback } from '@/components/feedback';
 import { SubHeader } from '@/components/SubHeader';
 import { Chips } from '@/components/ListControls';
 import { Badge, Body, Button, Card, ErrorBanner, Field, Screen } from '@/components/ui';
 import { WhatsappPeerVerify } from '@/features/phone/WhatsappPeerVerify';
 import { api } from '@/lib/api';
-import { errorMessage } from '@/lib/errors';
 import { useIntegrations } from '@/lib/queries';
 import type { OtpRequestResult, PublicUser } from '@/lib/types';
 import { useTheme } from '@/theme';
@@ -27,65 +27,45 @@ type Method = 'sms' | 'whatsapp';
  */
 export default function PhoneScreen() {
   const t = useTheme();
+  const feedback = useFeedback();
   const { user, applyUser, refreshUser } = useAuth();
   const integrations = useIntegrations();
   const whatsapp = integrations.data?.find((i) => i.slug === 'whatsapp-validator');
   const [method, setMethod] = useState<Method>('sms');
   const onPeerVerified = useCallback(() => void refreshUser(), [refreshUser]);
   const [phone, setPhone] = useState(user?.phoneNumber ?? '');
-  const [request, setRequest] = useState<{ id: string; phone: string } | null>(null);
-  const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
-  const [busy, setBusy] = useState(false);
 
   if (!user) return null;
   const normalized = phone.replace(/[\s()-]/g, '');
 
-  async function sendCode() {
+  // The code goes to the phone itself (that is what proves ownership); it
+  // is entered in the shared pull-up code sheet.
+  async function verifyBySms() {
     setError(null);
     setDone(false);
     if (!looksLikeE164(normalized)) {
       setError('Enter your number in international format, starting with + and your country code.');
       return;
     }
-    setBusy(true);
-    try {
-      const result = await api.post<OtpRequestResult>('/auth/phone/otp', {
-        phoneNumber: normalized,
-      });
-      setRequest({ id: result.otpRequestId, phone: normalized });
-      setCode('');
-    } catch (err) {
-      setError(errorMessage(err, 'We could not send a code. Please try again.'));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function verify() {
-    if (!request) return;
-    setError(null);
-    if (!/^\d{6}$/.test(code)) {
-      setError('Enter the 6-digit code.');
-      return;
-    }
-    setBusy(true);
-    try {
-      const next = await api.post<PublicUser>('/auth/phone/verify', {
-        phoneNumber: request.phone,
-        otpRequestId: request.id,
-        code,
-      });
-      applyUser(next);
-      setRequest(null);
-      setCode('');
-      setDone(true);
-    } catch (err) {
-      setError(errorMessage(err, 'That code did not work. Check it and try again.'));
-    } finally {
-      setBusy(false);
-    }
+    const next = await feedback.otp({
+      title: 'Verify your phone',
+      icon: 'chatbubble-ellipses',
+      sentTo: `${normalized} by SMS or WhatsApp`,
+      confirmLabel: 'Verify number',
+      request: () => api.post<OtpRequestResult>('/auth/phone/otp', { phoneNumber: normalized }),
+      verify: (code, otpRequestId) =>
+        api.post<PublicUser>('/auth/phone/verify', {
+          phoneNumber: normalized,
+          otpRequestId,
+          code,
+        }),
+      successToast: 'Phone number verified',
+    });
+    if (!next) return;
+    applyUser(next);
+    setDone(true);
   }
 
   return (
@@ -130,7 +110,7 @@ export default function PhoneScreen() {
         <Body style={{ color: t.success, fontWeight: '700' }}>Your phone number is verified.</Body>
       ) : null}
 
-      {method !== 'sms' ? null : !request ? (
+      {method === 'sms' ? (
         <Card>
           <Field
             label={user.phoneNumber ? 'New phone number' : 'Phone number'}
@@ -142,27 +122,9 @@ export default function PhoneScreen() {
             textContentType="telephoneNumber"
             hint="Include + and your country code."
           />
-          <Button label="Send verification code" onPress={() => void sendCode()} loading={busy} />
+          <Button label="Send verification code" onPress={() => void verifyBySms()} />
         </Card>
-      ) : (
-        <Card>
-          <Body>
-            We sent a 6-digit code to {request.phone} by SMS or WhatsApp. It expires in 10 minutes.
-          </Body>
-          <Field
-            label="Verification code"
-            value={code}
-            onChangeText={(v) => setCode(v.replace(/\D/g, '').slice(0, 6))}
-            keyboardType="number-pad"
-            autoComplete="one-time-code"
-            textContentType="oneTimeCode"
-            maxLength={6}
-          />
-          <Button label="Verify" onPress={() => void verify()} loading={busy} />
-          <Button label="Send a new code" variant="secondary" onPress={() => void sendCode()} />
-          <Button label="Change number" variant="ghost" onPress={() => setRequest(null)} />
-        </Card>
-      )}
+      ) : null}
 
       {method === 'sms' && whatsapp ? (
         <Body muted>Not receiving codes? Use the WhatsApp peer check instead.</Body>

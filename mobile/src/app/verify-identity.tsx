@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { AppState, Text } from 'react-native';
 
 import { useAuth } from '@/auth/AuthProvider';
+import { useFeedback } from '@/components/feedback';
 import { SubHeader } from '@/components/SubHeader';
 import { Badge, Body, Button, Card, ErrorBanner, Screen } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -38,6 +39,7 @@ const RETURN_URL = 'dialectlibrary://verify-identity';
  */
 export default function VerifyIdentityScreen() {
   const t = useTheme();
+  const feedback = useFeedback();
   const queryClient = useQueryClient();
   const { refreshUser } = useAuth();
   const settings = usePublicSettings();
@@ -63,6 +65,17 @@ export default function VerifyIdentityScreen() {
 
   async function start(cancelFirst: boolean) {
     setError(null);
+    if (cancelFirst) {
+      const ok = await feedback.confirm({
+        title: 'Cancel and start again?',
+        message: 'Your open verification is cancelled and a new one starts.',
+        tone: 'danger',
+        icon: 'refresh-circle',
+        confirmLabel: 'Cancel and retry',
+        cancelLabel: 'Keep it',
+      });
+      if (!ok) return;
+    }
     setBusy(true);
     try {
       if (cancelFirst) await api.post('/kyc/cancel');
@@ -70,6 +83,7 @@ export default function VerifyIdentityScreen() {
       await WebBrowser.openAuthSessionAsync(session.url, RETURN_URL);
     } catch (err) {
       setError(errorMessage(err, 'We could not start verification. Please try again.'));
+      feedback.error('Verification did not start', err);
     } finally {
       setBusy(false);
       void queryClient.invalidateQueries({ queryKey: queryKeys.kyc });

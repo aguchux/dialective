@@ -556,11 +556,15 @@ dialect, phone verification (SMS code or WhatsApp peer check), identity
 verification (DLKYC only: `POST /kyc/session` with `source: 'app'` pins the
 self-hosted provider and signs a `dialectlibrary://verify-identity` return
 link; result polled),
-payout accounts (OTP-gated add and delete, the same as the web), security,
+payout accounts (OTP-gated add and delete, the same as the web; set-default is
+OTP-gated in the app via `POST /payout-accounts/:id/default{,/otp}`), security,
 and in-app account closure (`/auth/me/close` deactivates and marks the
 account CLOSED; by decision nothing is deleted and there is no purge job). Money
 itself only moves on the web: deposits and withdrawals open the web app;
 markets and P2P are not in the app at all.
+Install tracking: each install reports to `PUT /app-installations`
+(`AppInstallation`), listed for admins at `/admin/app-installs` (People →
+App Installs) via `GET /admin/app-installations{,/summary}`.
 Native requests send no `Origin`, so `CORS_ALLOWED_ORIGINS` needs no entry
 for it. Push notifications: the app registers its Expo push token
 (`PushDevice`, `PUT /notifications/push-devices`), and `NotificationsService.publishUpdate`

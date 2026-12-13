@@ -2,10 +2,11 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import Constants from 'expo-constants';
 import { router, type Href } from 'expo-router';
 import { useState, type ComponentProps } from 'react';
-import { ActivityIndicator, Alert, Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '@/auth/AuthProvider';
 import { AppHeader, Avatar } from '@/components/AppHeader';
+import { useFeedback } from '@/components/feedback';
 import { useLauncherClearance } from '@/components/launcher';
 import { Badge, Body, Button, Card, ErrorBanner, Screen } from '@/components/ui';
 import { pickAndUploadAvatar, removeAvatar } from '@/features/profile/avatar';
@@ -19,6 +20,7 @@ type IconName = ComponentProps<typeof Ionicons>['name'];
 
 export default function ProfileScreen() {
   const t = useTheme();
+  const feedback = useFeedback();
   const clearance = useLauncherClearance();
   const { user, applyUser, signOut } = useAuth();
   const [photoBusy, setPhotoBusy] = useState(false);
@@ -31,37 +33,42 @@ export default function ProfileScreen() {
     setPhotoBusy(true);
     try {
       const next = await pickAndUploadAvatar();
-      if (next) applyUser(next);
+      if (next) {
+        applyUser(next);
+        feedback.success('Profile photo updated');
+      }
     } catch (err) {
       setPhotoError(errorMessage(err));
+      feedback.error('Could not update your photo', err);
     } finally {
       setPhotoBusy(false);
     }
   }
 
-  function photoMenu() {
+  async function photoMenu() {
     if (!user?.avatarUrl) {
       void changePhoto();
       return;
     }
-    Alert.alert('Profile photo', undefined, [
-      { text: 'Choose a new photo', onPress: () => void changePhoto() },
-      {
-        text: 'Remove photo',
-        style: 'destructive',
-        onPress: async () => {
-          setPhotoBusy(true);
-          try {
-            applyUser(await removeAvatar());
-          } catch (err) {
-            setPhotoError(errorMessage(err));
-          } finally {
-            setPhotoBusy(false);
-          }
-        },
-      },
-      { text: 'Cancel', style: 'cancel' },
-    ]);
+    const choice = await feedback.choose({
+      title: 'Profile photo',
+      options: [
+        { key: 'change', label: 'Choose a new photo', icon: 'images' },
+        { key: 'remove', label: 'Remove photo', icon: 'trash', tone: 'danger' },
+      ],
+    });
+    if (choice === 'change') void changePhoto();
+    if (choice === 'remove') {
+      await feedback.confirm({
+        title: 'Remove your photo?',
+        message: 'Your initials will show instead until you add a new one.',
+        tone: 'danger',
+        icon: 'trash',
+        confirmLabel: 'Remove photo',
+        successToast: 'Profile photo removed',
+        onConfirm: async () => applyUser(await removeAvatar()),
+      });
+    }
   }
 
   return (
@@ -72,7 +79,7 @@ export default function ProfileScreen() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={user.avatarUrl ? 'Change profile photo' : 'Add a profile photo'}
-          onPress={photoMenu}
+          onPress={() => void photoMenu()}
           disabled={photoBusy}
         >
           <Avatar user={user} size={96} />
@@ -190,10 +197,15 @@ export default function ProfileScreen() {
         label="Sign out"
         variant="danger"
         onPress={() =>
-          Alert.alert('Sign out?', 'You can sign back in at any time.', [
-            { text: 'Cancel', style: 'cancel' },
-            { text: 'Sign out', style: 'destructive', onPress: () => void signOut() },
-          ])
+          void feedback.confirm({
+            title: 'Sign out?',
+            message:
+              'You stay signed in on this phone until you sign out. You can sign back in at any time.',
+            tone: 'danger',
+            icon: 'log-out',
+            confirmLabel: 'Sign out',
+            onConfirm: signOut,
+          })
         }
       />
       <Text style={[styles.version, { color: t.muted }]}>

@@ -4,10 +4,10 @@ import { useState } from 'react';
 
 import { useAuth } from '@/auth/AuthProvider';
 import { SelectField } from '@/components/SelectField';
+import { useFeedback } from '@/components/feedback';
 import { SubHeader } from '@/components/SubHeader';
 import { Badge, Body, Button, Card, ErrorBanner, Screen } from '@/components/ui';
 import { api } from '@/lib/api';
-import { errorMessage } from '@/lib/errors';
 import type { Country, Dialect, DialectVariant, PublicUser } from '@/lib/types';
 import { useTheme } from '@/theme';
 
@@ -19,12 +19,12 @@ import { useTheme } from '@/theme';
 export default function DialectScreen() {
   const t = useTheme();
   const { user, applyUser } = useAuth();
+  const feedback = useFeedback();
   const [countryId, setCountryId] = useState(user?.countryId ?? '');
   const [dialectId, setDialectId] = useState(user?.dialectId ?? '');
   const [dialectVariantId, setDialectVariantId] = useState(user?.dialectVariantId ?? '');
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
-  const [busy, setBusy] = useState(false);
 
   const countries = useQuery({
     queryKey: ['geo', 'countries'],
@@ -61,20 +61,23 @@ export default function DialectScreen() {
       setError('Choose a training country, dialect and subdialect.');
       return;
     }
-    setBusy(true);
-    try {
-      const next = await api.patch<PublicUser>('/auth/me', {
-        countryId,
-        dialectId,
-        dialectVariantId: selectedVariantId,
-      });
-      applyUser(next);
-      setSaved(true);
-    } catch (err) {
-      setError(errorMessage(err, 'Unable to change your dialect.'));
-    } finally {
-      setBusy(false);
-    }
+    const ok = await feedback.confirm({
+      title: 'Change your training dialect?',
+      message:
+        'New tasks will be in this dialect. Recordings you already made keep their original dialect.',
+      icon: 'language',
+      confirmLabel: 'Change dialect',
+      successToast: 'Training dialect changed',
+      onConfirm: async () => {
+        const next = await api.patch<PublicUser>('/auth/me', {
+          countryId,
+          dialectId,
+          dialectVariantId: selectedVariantId,
+        });
+        applyUser(next);
+      },
+    });
+    if (ok) setSaved(true);
   }
 
   return (
@@ -140,12 +143,7 @@ export default function DialectScreen() {
             disabled={variants.isLoading}
           />
         ) : null}
-        <Button
-          label="Save dialect"
-          disabled={!changed}
-          loading={busy}
-          onPress={() => void save()}
-        />
+        <Button label="Save dialect" disabled={!changed} onPress={() => void save()} />
       </Card>
       <Button label="Done" variant="ghost" onPress={() => router.back()} />
     </Screen>

@@ -1,18 +1,27 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator } from 'react-native';
+import { ActivityIndicator, AppState } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthProvider, useAuth } from '@/auth/AuthProvider';
+import { FeedbackProvider } from '@/components/feedback';
 import { Body, Button, Centered, Title } from '@/components/ui';
+import { useInstallTracking } from '@/features/install/install-tracking';
 import { usePushNotifications } from '@/features/notifications/push';
 import { ApiError } from '@/lib/errors';
+import { useWelcomeSeen } from '@/lib/prefs';
 import { useTheme } from '@/theme';
 
 void SplashScreen.preventAutoHideAsync();
+
+// React Native has no window focus: tell React Query when the app comes back
+// to the foreground, so every screen on show refetches stale data then.
+AppState.addEventListener('change', (state) => {
+  focusManager.setFocused(state === 'active');
+});
 
 function makeQueryClient() {
   return new QueryClient({
@@ -33,8 +42,10 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
-          <StatusBar style="auto" />
-          <RootNavigator />
+          <FeedbackProvider>
+            <StatusBar style="auto" />
+            <RootNavigator />
+          </FeedbackProvider>
         </AuthProvider>
       </QueryClientProvider>
     </SafeAreaProvider>
@@ -44,16 +55,20 @@ export default function RootLayout() {
 function RootNavigator() {
   const { status, user, retryBoot, signOut } = useAuth();
   const t = useTheme();
+  const welcomeSeen = useWelcomeSeen();
+  const welcomed = welcomeSeen === true;
   const signedIn = status === 'signedIn' && !!user;
   const onboarded = signedIn && user.onboardingComplete;
 
   usePushNotifications(onboarded);
+  useInstallTracking(signedIn);
 
+  const booting = status === 'loading' || welcomeSeen === null;
   useEffect(() => {
-    if (status !== 'loading') void SplashScreen.hideAsync();
-  }, [status]);
+    if (!booting) void SplashScreen.hideAsync();
+  }, [booting]);
 
-  if (status === 'loading') {
+  if (booting) {
     return (
       <Centered>
         <ActivityIndicator color={t.accent} size="large" />
@@ -61,7 +76,7 @@ function RootNavigator() {
     );
   }
 
-  if (status === 'unreachable') {
+  if (status === 'unreachable' && welcomed) {
     return (
       <Centered>
         <Title sub="We couldn't reach Dialect Library. Check your connection and try again.">
@@ -78,28 +93,27 @@ function RootNavigator() {
       screenOptions={{
         headerShown: false,
         contentStyle: { backgroundColor: t.bg },
+        // Pushed screens slide in from the right and swipe back from
+        // anywhere on iOS; the back arrow and Android back do the same.
+        animation: 'slide_from_right',
+        gestureEnabled: true,
+        fullScreenGestureEnabled: true,
       }}
     >
-      <Stack.Protected guard={!signedIn}>
-        <Stack.Screen name="(auth)" />
+      <Stack.Protected guard={!welcomed}>
+        <Stack.Screen name="welcome" options={{ animation: 'fade' }} />
       </Stack.Protected>
-      <Stack.Protected guard={signedIn && !onboarded}>
-        <Stack.Screen name="onboarding" />
+      <Stack.Protected guard={welcomed && !signedIn}>
+        <Stack.Screen name="(auth)" options={{ animation: 'fade' }} />
       </Stack.Protected>
-      <Stack.Protected guard={onboarded}>
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen
-          name="train"
-          options={{ presentation: 'fullScreenModal', gestureEnabled: false }}
-        />
-        <Stack.Screen
-          name="conversation"
-          options={{ presentation: 'fullScreenModal', gestureEnabled: false }}
-        />
-        <Stack.Screen
-          name="validate"
-          options={{ presentation: 'fullScreenModal', gestureEnabled: false }}
-        />
+      <Stack.Protected guard={welcomed && signedIn && !onboarded}>
+        <Stack.Screen name="onboarding" options={{ animation: 'fade' }} />
+      </Stack.Protected>
+      <Stack.Protected guard={welcomed && onboarded}>
+        <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
+        <Stack.Screen name="train" options={TASK_SCREEN} />
+        <Stack.Screen name="conversation" options={TASK_SCREEN} />
+        <Stack.Screen name="validate" options={TASK_SCREEN} />
         <Stack.Screen name="notifications" />
         <Stack.Screen name="notification-settings" />
         <Stack.Screen name="dialect" />
@@ -116,6 +130,17 @@ function RootNavigator() {
     </Stack>
   );
 }
+
+/**
+ * Training tasks open full screen from the bottom. Swipe-to-dismiss is off so
+ * a take can't be lost by accident; the close button and Android back ask
+ * first (useLeaveGuard).
+ */
+const TASK_SCREEN = {
+  presentation: 'fullScreenModal',
+  animation: 'slide_from_bottom',
+  gestureEnabled: false,
+} as const;
 
 export function ErrorBoundary({ error, retry }: { error: Error; retry: () => void }) {
   return (

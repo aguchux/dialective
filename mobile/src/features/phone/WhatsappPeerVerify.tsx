@@ -2,9 +2,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Linking, StyleSheet, Text, View } from 'react-native';
 
+import { useFeedback } from '../../components/feedback';
 import { Body, Button, Card, ErrorBanner, Field } from '../../components/ui';
 import { api } from '../../lib/api';
-import { errorMessage } from '../../lib/errors';
 import { formatDl } from '../../lib/format';
 import { queryKeys, useWhatsappRequest } from '../../lib/queries';
 import type { WhatsappRequestCreated } from '../../lib/types';
@@ -36,7 +36,7 @@ export function WhatsappPeerVerify({
   const request = useWhatsappRequest(true);
   const [phone, setPhone] = useState(initialPhone);
   const [code, setCode] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const feedback = useFeedback();
   const [error, setError] = useState<string | null>(null);
   const announced = useRef(false);
 
@@ -48,55 +48,82 @@ export function WhatsappPeerVerify({
   useEffect(() => {
     if (current?.status === 'VERIFIED' && !announced.current) {
       announced.current = true;
+      feedback.success('Phone number verified', 'A peer confirmed your number on WhatsApp.');
       onVerified();
     }
-  }, [current?.status, onVerified]);
+  }, [current?.status, onVerified, feedback]);
 
-  async function run(action: () => Promise<void>, fallback: string) {
-    setError(null);
-    setBusy(true);
-    try {
-      await action();
-      await queryClient.invalidateQueries({ queryKey: queryKeys.whatsapp });
-    } catch (err) {
-      setError(errorMessage(err, fallback));
-    } finally {
-      setBusy(false);
-    }
-  }
+  const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.whatsapp });
 
+  // Each step is confirmed in a pull-up sheet; the request runs inside it.
   const create = () => {
     const normalized = phone.replace(/[\s()-]/g, '');
     if (!looksLikeE164(normalized)) {
       setError('Enter your number in international format, starting with + and your country code.');
       return;
     }
-    void run(async () => {
-      const created = await api.post<WhatsappRequestCreated>('/whatsapp-validator/requests', {
-        phoneNumber: normalized,
-      });
-      setCode(created.code);
-    }, 'We could not create the request.');
+    setError(null);
+    const feeText = fee && Number(fee) > 0 ? `${formatDl(fee)} is charged` : 'Nothing is charged';
+    void feedback.confirm({
+      title: 'Verify by WhatsApp?',
+      message: `We’ll show you a one-time code to send from ${normalized}. ${feeText} only when a peer confirms it.`,
+      icon: 'logo-whatsapp',
+      confirmLabel: 'Confirm and show code',
+      onConfirm: async () => {
+        const created = await api.post<WhatsappRequestCreated>('/whatsapp-validator/requests', {
+          phoneNumber: normalized,
+        });
+        setCode(created.code);
+        await refresh();
+      },
+      successToast: 'Request created — send the code on WhatsApp',
+    });
   };
 
   const regenerate = () =>
-    void run(async () => {
-      const next = await api.post<{ requestId: string; code: string }>(
-        '/whatsapp-validator/requests/mine/regenerate',
-      );
-      setCode(next.code);
-    }, 'We could not generate a new code.');
+    void feedback.confirm({
+      title: 'Generate a new code?',
+      message: 'The current code stops working.',
+      icon: 'refresh',
+      confirmLabel: 'New code',
+      onConfirm: async () => {
+        const next = await api.post<{ requestId: string; code: string }>(
+          '/whatsapp-validator/requests/mine/regenerate',
+        );
+        setCode(next.code);
+        await refresh();
+      },
+      successToast: 'New code ready',
+    });
 
   const release = () =>
-    void run(async () => {
-      await api.post('/whatsapp-validator/requests/mine/release-claim');
-    }, 'We could not release the request.');
+    void feedback.confirm({
+      title: 'Release this peer?',
+      message: 'The request goes back to the queue so another peer can pick it up.',
+      icon: 'people',
+      confirmLabel: 'Release',
+      onConfirm: async () => {
+        await api.post('/whatsapp-validator/requests/mine/release-claim');
+        await refresh();
+      },
+      successToast: 'Request released to other peers',
+    });
 
   const cancel = () =>
-    void run(async () => {
-      await api.post('/whatsapp-validator/requests/mine/cancel');
-      setCode(null);
-    }, 'We could not cancel the request.');
+    void feedback.confirm({
+      title: 'Cancel this request?',
+      message: 'Your number stays unverified. You can start a new request at any time.',
+      tone: 'danger',
+      icon: 'close-circle',
+      confirmLabel: 'Cancel request',
+      cancelLabel: 'Keep it',
+      onConfirm: async () => {
+        await api.post('/whatsapp-validator/requests/mine/cancel');
+        setCode(null);
+        await refresh();
+      },
+      successToast: 'Request cancelled',
+    });
 
   if (current?.status === 'VERIFIED') {
     return (
@@ -132,7 +159,7 @@ export function WhatsappPeerVerify({
           <Body muted>Your last request was {current.status.toLowerCase()}. Start a new one.</Body>
         ) : null}
         <ErrorBanner message={error} />
-        <Button label="Confirm and show code" loading={busy} onPress={create} />
+        <Button label="Confirm and show code" onPress={create} />
       </Card>
     );
   }
@@ -185,18 +212,12 @@ export function WhatsappPeerVerify({
       <Button
         label={code ? 'Generate a different code' : 'Generate new code'}
         variant="secondary"
-        disabled={busy}
         onPress={regenerate}
       />
       {current.status === 'CLAIMED' ? (
-        <Button
-          label="Release to another validator"
-          variant="secondary"
-          disabled={busy}
-          onPress={release}
-        />
+        <Button label="Release to another validator" variant="secondary" onPress={release} />
       ) : null}
-      <Button label="Cancel request" variant="danger" disabled={busy} onPress={cancel} />
+      <Button label="Cancel request" variant="danger" onPress={cancel} />
     </Card>
   );
 }

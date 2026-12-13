@@ -1,10 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
+import { router, usePathname } from 'expo-router';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '../auth/AuthProvider';
 import { useUnreadCount } from '../lib/queries';
 import type { PublicUser } from '../lib/types';
+import { BackButton } from './SubHeader';
 import { space, useTheme } from '../theme';
 
 /** Initials for the avatar fallback: first + last name, else the email's first letter. */
@@ -40,16 +41,19 @@ export function Avatar({ user, size = 40 }: { user: PublicUser | null; size?: nu
 }
 
 /**
- * Top bar of every main screen: the title on the left; the notification bell
+ * Top bar of every main screen: a back arrow (except on Home), the title; the notification bell
  * (with the unread count) and then the trainer's avatar on the right.
  */
 export function AppHeader({ title, subtitle }: { title: string; subtitle?: string }) {
   const t = useTheme();
   const { user } = useAuth();
   const unread = useUnreadCount().data ?? 0;
+  // Home is the root; every other main screen gets a way back.
+  const home = usePathname() === '/';
 
   return (
     <View style={styles.row}>
+      {home ? null : <BackButton />}
       <View style={{ flex: 1, gap: 2 }}>
         {subtitle ? (
           <Text style={[styles.subtitle, { color: t.muted }]} numberOfLines={1}>

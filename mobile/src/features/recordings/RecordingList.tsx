@@ -13,9 +13,16 @@ import {
   View,
 } from 'react-native';
 
+import type { DownloadSpec } from '../../components/DownloadButton';
 import { Badge, Body, ErrorBanner } from '../../components/ui';
 import { errorMessage } from '../../lib/errors';
 import { formatDate, formatDl, humanizeEnum } from '../../lib/format';
+import {
+  EXPORT_PAGE_SIZE,
+  fetchConversationsPage,
+  fetchRecordingsPage,
+  type RecordingFilter,
+} from '../../lib/queries';
 import type { SubmissionsPage, SubmissionStatus, TrainerSubmissionSummary } from '../../lib/types';
 import { radius, space, useTheme } from '../../theme';
 
@@ -37,6 +44,33 @@ function urlsMayHaveExpired(updatedAt: number) {
 }
 
 type RecordingsQuery = UseInfiniteQueryResult<InfiniteData<SubmissionsPage>>;
+
+/** CSV download of the recordings list, with the same kind, search and filter. */
+export function recordingDownload(
+  kind: 'words' | 'conversations',
+  q: string,
+  filter: RecordingFilter,
+): DownloadSpec<TrainerSubmissionSummary> {
+  const fetchPage = kind === 'words' ? fetchRecordingsPage : fetchConversationsPage;
+  return {
+    slug: `${kind === 'words' ? 'recordings' : 'conversations'}-${filter}`,
+    noun: kind === 'words' ? 'recordings' : 'conversations',
+    fetchPage: (page) => fetchPage(page, q, filter, EXPORT_PAGE_SIZE),
+    columns: [
+      { header: 'Recorded at', value: (r) => r.createdAt },
+      { header: kind === 'words' ? 'Prompt' : 'Topic', value: (r) => r.promptText },
+      { header: 'Dialect', value: (r) => r.dialectTag },
+      { header: 'Status', value: (r) => humanizeEnum(r.status) },
+      { header: 'Score', value: (r) => r.score },
+      { header: 'Composite score', value: (r) => r.compositeScore },
+      { header: 'Stake (DL)', value: (r) => r.tokensSpent },
+      { header: 'Payout (DL)', value: (r) => r.payoutTokenAmount },
+      { header: 'Scored at', value: (r) => r.scoredAt },
+      { header: 'Settled at', value: (r) => r.settledAt },
+      { header: 'Rejection reason', value: (r) => r.rejectionReason },
+    ],
+  };
+}
 
 /**
  * Infinite, pull-to-refresh list of the trainer's recordings with in-place

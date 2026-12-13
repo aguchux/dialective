@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { pushTargetUrl } from './push-target.ts';
+import { appRouteFor, pushTargetUrl } from './push-target.ts';
 
 const WEB = 'https://www.dialectlibrary.com';
 
@@ -31,4 +31,21 @@ test('anything else is ignored', () => {
   ]) {
     assert.equal(pushTargetUrl(href, WEB), null, String(href));
   }
+});
+
+test('dashboard views with an app screen open in the app', () => {
+  assert.equal(appRouteFor('/dashboard?view=earnings', WEB), '/earnings');
+  assert.equal(appRouteFor('/dashboard?view=tokens&kyc=complete', WEB), '/tokens');
+  assert.equal(appRouteFor('/dashboard', WEB), '/');
+  assert.equal(appRouteFor('/dashboard/payout-accounts/', WEB), '/payout-accounts');
+  assert.equal(appRouteFor(`${WEB}/dashboard?view=scores`, WEB), '/scores');
+  assert.equal(appRouteFor('https://dialectlibrary.com/dashboard?view=training', WEB), '/training');
+});
+
+test('everything else stays on the web', () => {
+  assert.equal(appRouteFor('/learn/intro', WEB), null);
+  assert.equal(appRouteFor('/dashboard?view=market', WEB), null);
+  assert.equal(appRouteFor('https://community.dialectlibrary.com/dashboard?view=home', WEB), null);
+  assert.equal(appRouteFor('//evil.example/dashboard', WEB), null);
+  assert.equal(appRouteFor(42, WEB), null);
 });

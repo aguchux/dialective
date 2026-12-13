@@ -5,20 +5,46 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { space, useTheme } from '../theme';
 
+/** Goes back one step; with no history (a deep link, a cold start) it lands on Home. */
+export function goBack() {
+  if (router.canGoBack()) router.back();
+  else router.navigate('/');
+}
+
+/** The round back arrow every non-home screen shows at its top left. */
+export function BackButton({ onPress }: { onPress?: () => void }) {
+  const t = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Back"
+      hitSlop={10}
+      onPress={onPress ?? goBack}
+      style={({ pressed }) => [
+        styles.back,
+        { backgroundColor: t.surface, borderColor: t.line, opacity: pressed ? 0.7 : 1 },
+      ]}
+    >
+      <Ionicons name="chevron-back" size={22} color={t.ink} />
+    </Pressable>
+  );
+}
+
 /** Header for screens pushed over the tabs: a back button, the title, an optional action. */
-export function SubHeader({ title, action }: { title: string; action?: ReactNode }) {
+export function SubHeader({
+  title,
+  action,
+  onBack,
+}: {
+  title: string;
+  action?: ReactNode;
+  /** Replaces the default back behaviour, e.g. to step back inside a wizard. */
+  onBack?: () => void;
+}) {
   const t = useTheme();
   return (
     <View style={styles.row}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Back"
-        hitSlop={10}
-        onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
-        style={[styles.back, { backgroundColor: t.surface, borderColor: t.line }]}
-      >
-        <Ionicons name="chevron-back" size={22} color={t.ink} />
-      </Pressable>
+      <BackButton onPress={onBack} />
       <Text style={[styles.title, { color: t.ink }]} numberOfLines={1}>
         {title}
       </Text>

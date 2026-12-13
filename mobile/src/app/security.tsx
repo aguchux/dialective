@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Text } from 'react-native';
 
 import { useAuth } from '@/auth/AuthProvider';
+import { useFeedback } from '@/components/feedback';
 import { SubHeader } from '@/components/SubHeader';
 import { SwitchRow } from '@/components/SwitchRow';
 import { Body, Button, Card, ErrorBanner, Field, Screen } from '@/components/ui';
@@ -27,10 +28,10 @@ export default function SecurityScreen() {
   const [confirm, setConfirm] = useState('');
   const [pwError, setPwError] = useState<string | null>(null);
   const [pwDone, setPwDone] = useState(false);
-  const [pwBusy, setPwBusy] = useState(false);
 
   const [tfError, setTfError] = useState<string | null>(null);
   const [tfBusy, setTfBusy] = useState(false);
+  const feedback = useFeedback();
 
   if (!user) return null;
 
@@ -41,31 +42,51 @@ export default function SecurityScreen() {
     if (!current) return setPwError('Enter your current password.');
     if (problem) return setPwError(problem);
     if (next !== confirm) return setPwError('The new passwords do not match.');
-    setPwBusy(true);
-    try {
-      await api.post<void>('/auth/change-password', {
-        currentPassword: current,
-        newPassword: next,
-        currentRefreshToken: getRefreshToken() ?? undefined,
-      });
-      setCurrent('');
-      setNext('');
-      setConfirm('');
-      setPwDone(true);
-    } catch (err) {
-      setPwError(errorMessage(err, 'Unable to change your password.'));
-    } finally {
-      setPwBusy(false);
-    }
+    const ok = await feedback.confirm({
+      title: 'Change your password?',
+      message: 'You stay signed in here. Every other device is signed out.',
+      icon: 'key',
+      confirmLabel: 'Change password',
+      successToast: 'Password changed',
+      onConfirm: () =>
+        api.post<void>('/auth/change-password', {
+          currentPassword: current,
+          newPassword: next,
+          currentRefreshToken: getRefreshToken() ?? undefined,
+        }),
+    });
+    if (!ok) return;
+    setCurrent('');
+    setNext('');
+    setConfirm('');
+    setPwDone(true);
   }
 
   async function setTwoFactor(change: { emailEnabled?: boolean; smsEnabled?: boolean }) {
     setTfError(null);
+    const turningOff = change.emailEnabled === false || change.smsEnabled === false;
+    const label = change.emailEnabled !== undefined ? 'email' : 'SMS';
+    const apply = async () => applyUser(await api.patch<PublicUser>('/auth/me/two-factor', change));
+    if (turningOff) {
+      // Weakening sign-in protection is confirmed first.
+      await feedback.confirm({
+        title: `Turn off ${label} codes?`,
+        message: 'Signing in will no longer ask for this code. Your account is less protected.',
+        tone: 'danger',
+        icon: 'shield-half',
+        confirmLabel: 'Turn off',
+        successToast: `Two-step sign-in by ${label} is off`,
+        onConfirm: apply,
+      });
+      return;
+    }
     setTfBusy(true);
     try {
-      applyUser(await api.patch<PublicUser>('/auth/me/two-factor', change));
+      await apply();
+      feedback.success(`Two-step sign-in by ${label} is on`);
     } catch (err) {
       setTfError(errorMessage(err));
+      feedback.error('Could not change two-step sign-in', err);
     } finally {
       setTfBusy(false);
     }
@@ -108,7 +129,7 @@ export default function SecurityScreen() {
           autoComplete="new-password"
           textContentType="newPassword"
         />
-        <Button label="Change password" onPress={() => void changePassword()} loading={pwBusy} />
+        <Button label="Change password" onPress={() => void changePassword()} />
       </Card>
 
       <Card>

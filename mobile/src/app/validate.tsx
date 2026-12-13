@@ -6,9 +6,11 @@ import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { useFeedback } from '@/components/feedback';
 import { Body, Button, Card, Checkbox, ErrorBanner, Field, Screen } from '@/components/ui';
 import { EndState, PlayButton, TermsStep } from '@/features/training/components';
 import { QracSheet } from '@/features/training/QracSheet';
+import { useLeaveGuard } from '@/features/training/useLeaveGuard';
 import { api } from '@/lib/api';
 import { errorMessage, isNoValidationItems, isQracRequired, qracChecklist } from '@/lib/errors';
 import { formatDl } from '@/lib/format';
@@ -43,6 +45,7 @@ const NONE = '__none__';
  */
 export default function ValidateScreen() {
   const t = useTheme();
+  const feedback = useFeedback();
   const queryClient = useQueryClient();
   const settings = usePublicSettings();
   const [step, setStep] = useState<Step>('terms');
@@ -158,11 +161,13 @@ export default function ValidateScreen() {
         ...(sent.length ? { flags: sent } : {}),
       });
       setResult(saved);
+      feedback.success('Validation submitted');
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard });
       void queryClient.invalidateQueries({ queryKey: queryKeys.activity });
     } catch (err) {
       setError(errorMessage(err, 'Unable to submit this validation.'));
+      feedback.error('Validation not submitted', err);
     } finally {
       setBusy(false);
     }
@@ -174,6 +179,33 @@ export default function ValidateScreen() {
   const minSeconds = settings.data?.dialectValidationMinSeconds ?? 0;
   const reward = settings.data?.dialectValidationPayoutTokens;
   const canSubmit = !!selected || flags.length > 0;
+
+  /** Close button and Android back: ask first if an answer is half done. */
+  function close() {
+    const leave = () => {
+      endSession();
+      router.back();
+    };
+    const halfDone = !!item && !result && (!!selected || !!transcript.trim() || flags.length > 0);
+    if (!halfDone) {
+      leave();
+      return;
+    }
+    void feedback
+      .confirm({
+        title: 'Leave validation?',
+        message: 'Your answer for this recording has not been submitted.',
+        tone: 'danger',
+        icon: 'exit',
+        confirmLabel: 'Leave',
+        cancelLabel: 'Stay',
+      })
+      .then((ok) => {
+        if (ok) leave();
+      });
+  }
+
+  useLeaveGuard(close);
 
   return (
     <Screen edges={['top', 'left', 'right', 'bottom']}>
@@ -187,10 +219,7 @@ export default function ValidateScreen() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Close validation"
-          onPress={() => {
-            endSession();
-            router.back();
-          }}
+          onPress={close}
           hitSlop={12}
           style={[styles.iconButton, { borderColor: t.line, backgroundColor: t.surface }]}
         >

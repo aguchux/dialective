@@ -28,6 +28,7 @@ import { P2PModule } from './p2p/p2p.module';
 import { KycModule } from './kyc/kyc.module';
 import { DistributorsModule } from './distributors/distributors.module';
 import { NotificationsModule } from './notifications/notifications.module';
+import { AppInstallationsModule } from './app-installations/app-installations.module';
 import { AdminRecordingsModule } from './admin-recordings/admin-recordings.module';
 import { ValidatorDecksModule } from './validator-decks/validator-decks.module';
 import { DatasetStorageModule } from './dataset-storage/dataset-storage.module';
@@ -76,6 +77,7 @@ import { AnalyticsModule } from './analytics/analytics.module';
     KycModule,
     DistributorsModule,
     NotificationsModule,
+    AppInstallationsModule,
     AdminRecordingsModule,
     ValidatorDecksModule,
     DatasetStorageModule,

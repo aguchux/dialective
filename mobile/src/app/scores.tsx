@@ -2,11 +2,12 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { DownloadButton } from '@/components/DownloadButton';
 import { Chips, SearchBar } from '@/components/ListControls';
 import { Metric, MetricGrid, num, pct } from '@/components/Metric';
 import { SubHeader } from '@/components/SubHeader';
 import { Body, Card } from '@/components/ui';
-import { RecordingList } from '@/features/recordings/RecordingList';
+import { RecordingList, recordingDownload } from '@/features/recordings/RecordingList';
 import { formatDl } from '@/lib/format';
 import { useDebounced } from '@/lib/hooks';
 import {
@@ -115,7 +116,12 @@ export default function ScoresScreen() {
                 onChange={setKind}
               />
             ) : null}
-            <SearchBar value={search} onChange={setSearch} placeholder="Search scored recordings" />
+            <SearchBar
+              value={search}
+              onChange={setSearch}
+              placeholder="Search scored recordings"
+              trailing={<DownloadButton spec={recordingDownload(kind, q, 'scored')} />}
+            />
           </View>
         }
       />

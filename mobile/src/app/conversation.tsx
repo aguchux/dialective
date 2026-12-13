@@ -4,13 +4,15 @@ import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { useFeedback } from '@/components/feedback';
 import { Badge, Body, Button, Card, ErrorBanner, Screen } from '@/components/ui';
 import { EndState, PlayButton, RecordControl, TermsStep } from '@/features/training/components';
 import { QracSheet } from '@/features/training/QracSheet';
 import { submitConversationTake } from '@/features/training/upload';
 import { useHoldToRecord } from '@/features/training/useHoldToRecord';
+import { useLeaveGuard } from '@/features/training/useLeaveGuard';
 import { useTakeRecorder } from '@/features/training/useTakeRecorder';
 import { api } from '@/lib/api';
 import {
@@ -42,6 +44,7 @@ const DEFAULT_MAX_S = 60;
  */
 export default function ConversationScreen() {
   const t = useTheme();
+  const feedback = useFeedback();
   const queryClient = useQueryClient();
   const [step, setStep] = useState<Step>('terms');
   const [accepted, setAccepted] = useState(false);
@@ -190,12 +193,14 @@ export default function ConversationScreen() {
         noiseRating: recorder.take.noiseRating,
       });
       setSaved(true);
+      feedback.success('Conversation submitted', 'It will be reviewed and scored.');
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard });
       void queryClient.invalidateQueries({ queryKey: queryKeys.conversations });
       void queryClient.invalidateQueries({ queryKey: queryKeys.report });
     } catch (err) {
       setError(errorMessage(err, 'Unable to submit the recording.'));
+      feedback.error('Conversation not submitted', err);
     } finally {
       submittingRef.current = false;
       setSubmitting(false);
@@ -208,14 +213,24 @@ export default function ConversationScreen() {
       router.back();
     };
     if (recorder.state === 'recording' || (recorder.state === 'recorded' && !saved)) {
-      Alert.alert('Leave training?', 'Your current recording has not been submitted.', [
-        { text: 'Stay', style: 'cancel' },
-        { text: 'Leave', style: 'destructive', onPress: () => void recorder.reset().then(leave) },
-      ]);
+      void feedback
+        .confirm({
+          title: 'Leave training?',
+          message: 'Your current recording has not been submitted and will be discarded.',
+          tone: 'danger',
+          icon: 'exit',
+          confirmLabel: 'Leave',
+          cancelLabel: 'Stay',
+        })
+        .then((ok) => {
+          if (ok) void recorder.reset().then(leave);
+        });
       return;
     }
     leave();
   }
+
+  useLeaveGuard(close);
 
   // Hold-to-record can't refuse a release, so a short take is kept but can't
   // be submitted; the trainer holds again.

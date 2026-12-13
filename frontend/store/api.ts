@@ -1781,6 +1781,45 @@ export interface AdminWhatsAppValidationPage {
   totalPages: number;
 }
 
+export type AppInstallPlatform = 'IOS' | 'ANDROID';
+
+export interface AdminAppInstallationRow {
+  id: string;
+  installationId: string;
+  userId: string;
+  platform: AppInstallPlatform;
+  appVersion: string | null;
+  buildVersion: string | null;
+  osVersion: string | null;
+  deviceModel: string | null;
+  firstSeenAt: string;
+  lastSeenAt: string;
+  user: {
+    id: string;
+    email: string;
+    firstName: string | null;
+    lastName: string | null;
+    status: string;
+  };
+}
+
+export interface AdminAppInstallationPage {
+  items: AdminAppInstallationRow[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+}
+
+export interface AdminAppInstallationsSummary {
+  installations: number;
+  users: number;
+  active7Days: number;
+  active30Days: number;
+  byPlatform: { platform: AppInstallPlatform; count: number }[];
+  byVersion: { appVersion: string; count: number }[];
+}
+
 export interface EarningsChart {
   range: EarningsChartRange;
   buckets: { label: string; amount: string }[];
@@ -3060,11 +3099,7 @@ export interface StartVdclDraftResult {
 
 /** Licence actions that require a confirmation code. */
 export type VdclAdminActionName =
-  | 'vdcl-suspend'
-  | 'vdcl-reinstate'
-  | 'vdcl-revoke'
-  | 'vdcl-withdraw'
-  | 'vdcl-reissue';
+  'vdcl-suspend' | 'vdcl-reinstate' | 'vdcl-revoke' | 'vdcl-withdraw' | 'vdcl-reissue';
 
 /** The step-up every guarded licence action carries. */
 export interface VdclStepUp {
@@ -3115,12 +3150,7 @@ export interface MyRoyalties {
 }
 
 export type RoyaltyWithdrawalStatus =
-  | 'PENDING'
-  | 'APPROVED'
-  | 'PROCESSING'
-  | 'PAID'
-  | 'FAILED'
-  | 'REJECTED';
+  'PENDING' | 'APPROVED' | 'PROCESSING' | 'PAID' | 'FAILED' | 'REJECTED';
 
 export interface RoyaltyWithdrawal {
   id: string;
@@ -3746,6 +3776,7 @@ export const dialectivaApi = createApi({
     'ValidatorDialectAssignments',
     'Integrations',
     'WhatsAppValidator',
+    'AdminAppInstalls',
     'VdclAgreements',
     'VdclManifest',
     'VdclMaker',
@@ -3893,7 +3924,12 @@ export const dialectivaApi = createApi({
     }),
     submitPeerReview: builder.mutation<
       PeerReviewTally,
-      { id: string; verdict: 'APPROVE' | 'DECLINE'; documentNumber?: string; declineReason?: string }
+      {
+        id: string;
+        verdict: 'APPROVE' | 'DECLINE';
+        documentNumber?: string;
+        declineReason?: string;
+      }
     >({
       query: ({ id, ...body }) => ({
         url: `/kyc-peer-review/${id}/review`,
@@ -5662,10 +5698,7 @@ export const dialectivaApi = createApi({
     >({
       query: () => ({ url: '/p2p/admin/revoke-all/otp', method: 'POST' }),
     }),
-    revokeAllP2P: builder.mutation<
-      P2PRevokeAllResult,
-      { otpRequestId?: string; code?: string }
-    >({
+    revokeAllP2P: builder.mutation<P2PRevokeAllResult, { otpRequestId?: string; code?: string }>({
       query: (body) => ({ url: '/p2p/admin/revoke-all', method: 'POST', body }),
       invalidatesTags: ['P2P', 'Wallet'],
     }),
@@ -5791,6 +5824,17 @@ export const dialectivaApi = createApi({
     rejectAdminManualPhoneVerification: builder.mutation<ManualPhoneVerificationRow, string>({
       query: (id) => ({ url: `/auth/admin/phone-verifications/${id}/reject`, method: 'POST' }),
       invalidatesTags: ['Users'],
+    }),
+    listAdminAppInstallations: builder.query<
+      AdminAppInstallationPage,
+      { page?: number; pageSize?: number; search?: string; platform?: AppInstallPlatform }
+    >({
+      query: (params) => ({ url: '/admin/app-installations', params }),
+      providesTags: ['AdminAppInstalls'],
+    }),
+    getAdminAppInstallationsSummary: builder.query<AdminAppInstallationsSummary, void>({
+      query: () => '/admin/app-installations/summary',
+      providesTags: ['AdminAppInstalls'],
     }),
     // Admin oversight of the peer WhatsApp Validator flow -- who requested,
     // who claimed, and current status platform-wide. Separate from the
@@ -6909,7 +6953,12 @@ export const dialectivaApi = createApi({
       query: (body) => ({ url: '/royalties/withdrawals/otp', method: 'POST', body }),
     }),
     createRoyaltyWithdrawal: builder.mutation<
-      { withdrawalId: string; status: RoyaltyWithdrawalStatus; tokenAmount: string; usdAmount: string },
+      {
+        withdrawalId: string;
+        status: RoyaltyWithdrawalStatus;
+        tokenAmount: string;
+        usdAmount: string;
+      },
       { tokenAmount: number; payoutAccountId: string; otpRequestId: string; code: string }
     >({
       query: (body) => ({ url: '/royalties/withdrawals', method: 'POST', body }),
@@ -6940,10 +6989,7 @@ export const dialectivaApi = createApi({
       }),
       invalidatesTags: ['VdclAgreements', 'VdclManifest'],
     }),
-    suspendVdclVersion: builder.mutation<
-      unknown,
-      { id: string; reason: string } & VdclStepUp
-    >({
+    suspendVdclVersion: builder.mutation<unknown, { id: string; reason: string } & VdclStepUp>({
       query: ({ id, ...body }) => ({
         url: `/admin/vdcl/versions/${id}/suspend`,
         method: 'POST',
@@ -6993,10 +7039,7 @@ export const dialectivaApi = createApi({
       }),
       invalidatesTags: ['VdclAgreements'],
     }),
-    withdrawVdclAgreement: builder.mutation<
-      unknown,
-      { id: string; reason: string } & VdclStepUp
-    >({
+    withdrawVdclAgreement: builder.mutation<unknown, { id: string; reason: string } & VdclStepUp>({
       query: ({ id, ...body }) => ({
         url: `/admin/vdcl/agreements/${id}/withdraw`,
         method: 'POST',
@@ -7296,6 +7339,8 @@ export const {
   useConfirmAdminManualPhoneVerificationMutation,
   useRejectAdminManualPhoneVerificationMutation,
   useListAdminWhatsAppValidationsQuery,
+  useListAdminAppInstallationsQuery,
+  useGetAdminAppInstallationsSummaryQuery,
   useVerifyAdminWhatsAppValidationMutation,
   useForceVerifyAdminWhatsAppValidationMutation,
   useRejectAdminWhatsAppValidationMutation,

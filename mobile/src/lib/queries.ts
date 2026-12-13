@@ -61,19 +61,34 @@ export function useEarningsChart(range: EarningsRange) {
 }
 
 const LEDGER_PAGE_SIZE = 20;
+/** The largest page the api's list DTOs accept; used when downloading a whole list. */
+export const EXPORT_PAGE_SIZE = 50;
 
-function useLedger(path: string, key: readonly string[], q: string, types: readonly string[]) {
+export type LedgerPath = '/wallet/earnings' | '/wallet/activity';
+
+/** One page of ledger entries; the list and its CSV download share it. */
+export function fetchLedgerPage(
+  path: LedgerPath,
+  page: number,
+  q: string,
+  types: readonly string[],
+  pageSize = LEDGER_PAGE_SIZE,
+) {
+  const type = types.join(',');
+  return api.get<LedgerPage>(path, {
+    page,
+    pageSize,
+    q: q || undefined,
+    type: type || undefined,
+  });
+}
+
+function useLedger(path: LedgerPath, key: readonly string[], q: string, types: readonly string[]) {
   const type = types.join(',');
   return useInfiniteQuery({
     queryKey: [...key, q, type],
     initialPageParam: 1,
-    queryFn: ({ pageParam }) =>
-      api.get<LedgerPage>(path, {
-        page: pageParam,
-        pageSize: LEDGER_PAGE_SIZE,
-        q: q || undefined,
-        type: type || undefined,
-      }),
+    queryFn: ({ pageParam }) => fetchLedgerPage(path, pageParam, q, types),
     getNextPageParam: (last) => (last.page < last.totalPages ? last.page + 1 : undefined),
   });
 }
@@ -100,19 +115,29 @@ export type RecordingFilter = keyof typeof RECORDING_FILTERS;
 
 const RECORDINGS_PAGE_SIZE = 20;
 
+/** One page of word recordings; the list and its CSV download share it. */
+export function fetchRecordingsPage(
+  page: number,
+  q: string,
+  filter: RecordingFilter,
+  pageSize = RECORDINGS_PAGE_SIZE,
+) {
+  const status = RECORDING_FILTERS[filter].statuses.join(',');
+  return api.get<SubmissionsPage>('/words/mine', {
+    page,
+    pageSize,
+    status: status || undefined,
+    q: q || undefined,
+  });
+}
+
 export function useMyRecordings(q = '', filter: RecordingFilter = 'all', enabled = true) {
   const status = RECORDING_FILTERS[filter].statuses.join(',');
   return useInfiniteQuery({
     enabled,
     queryKey: queryKeys.recordings(q, status),
     initialPageParam: 1,
-    queryFn: ({ pageParam }) =>
-      api.get<SubmissionsPage>('/words/mine', {
-        page: pageParam,
-        pageSize: RECORDINGS_PAGE_SIZE,
-        status: status || undefined,
-        q: q || undefined,
-      }),
+    queryFn: ({ pageParam }) => fetchRecordingsPage(pageParam, q, filter),
     getNextPageParam: (last) => (last.page < last.totalPages ? last.page + 1 : undefined),
   });
 }
@@ -137,11 +162,15 @@ export function useInReviewCount() {
   return useRecordingCount('review');
 }
 
+export function fetchNotificationsPage(page: number) {
+  return api.get<NotificationsPage>('/notifications', { page });
+}
+
 export function useNotifications() {
   return useInfiniteQuery({
     queryKey: queryKeys.notifications,
     initialPageParam: 1,
-    queryFn: ({ pageParam }) => api.get<NotificationsPage>('/notifications', { page: pageParam }),
+    queryFn: ({ pageParam }) => fetchNotificationsPage(pageParam),
     getNextPageParam: (last) => (last.page < last.totalPages ? last.page + 1 : undefined),
   });
 }
@@ -176,38 +205,51 @@ export function useMarkAllNotificationsRead() {
  * The trainer's Domain Conversation takes, shaped like word recordings so
  * one list component plays and renders both.
  */
+/** One page of Domain Conversation takes, shaped like word recordings. */
+export async function fetchConversationsPage(
+  page: number,
+  q: string,
+  filter: RecordingFilter,
+  pageSize = RECORDINGS_PAGE_SIZE,
+): Promise<SubmissionsPage> {
+  const status = RECORDING_FILTERS[filter].statuses.filter((s) => s !== 'TRANSCRIBED').join(',');
+  const result = await api.get<DomainConversationPage>('/domain-conversations/mine', {
+    page,
+    pageSize,
+    status: status || undefined,
+    q: q || undefined,
+  });
+  return {
+    ...result,
+    items: result.items.map((item): TrainerSubmissionSummary => ({
+      id: item.id,
+      promptText: item.prompt?.text ?? 'Conversation',
+      dialectTag: '',
+      status: item.status,
+      tokensSpent: item.tokensSpent,
+      score: null,
+      compositeScore: item.compositeScore,
+      payoutTokenAmount: item.payoutTokenAmount,
+      audioUrl: item.audioUrl,
+      rejectionReason: item.rejectionReason,
+      createdAt: item.createdAt,
+      scoredAt: item.scoredAt,
+      settledAt: item.settledAt,
+    })),
+  };
+}
+
+/**
+ * The trainer's Domain Conversation takes, shaped like word recordings so
+ * one list component plays and renders both.
+ */
 export function useMyConversations(q = '', filter: RecordingFilter = 'all', enabled = true) {
   const status = RECORDING_FILTERS[filter].statuses.filter((s) => s !== 'TRANSCRIBED').join(',');
   return useInfiniteQuery({
     enabled,
     queryKey: [...queryKeys.conversations, q, status],
     initialPageParam: 1,
-    queryFn: async ({ pageParam }): Promise<SubmissionsPage> => {
-      const page = await api.get<DomainConversationPage>('/domain-conversations/mine', {
-        page: pageParam,
-        pageSize: RECORDINGS_PAGE_SIZE,
-        status: status || undefined,
-        q: q || undefined,
-      });
-      return {
-        ...page,
-        items: page.items.map((item): TrainerSubmissionSummary => ({
-          id: item.id,
-          promptText: item.prompt?.text ?? 'Conversation',
-          dialectTag: '',
-          status: item.status,
-          tokensSpent: item.tokensSpent,
-          score: null,
-          compositeScore: item.compositeScore,
-          payoutTokenAmount: item.payoutTokenAmount,
-          audioUrl: item.audioUrl,
-          rejectionReason: item.rejectionReason,
-          createdAt: item.createdAt,
-          scoredAt: item.scoredAt,
-          settledAt: item.settledAt,
-        })),
-      };
-    },
+    queryFn: ({ pageParam }) => fetchConversationsPage(pageParam, q, filter),
     getNextPageParam: (last) => (last.page < last.totalPages ? last.page + 1 : undefined),
   });
 }

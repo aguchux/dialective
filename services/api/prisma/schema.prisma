@@ -247,6 +247,7 @@ model User {
   distributorAllocationsGranted     DistributorAllocation[]          @relation("DistributorAllocationsGranted")
   notifications                     UserNotification[]
   pushDevices                       PushDevice[]
+  appInstallations                  AppInstallation[]
   authoredSystemUpdates             SystemUpdate[]                   @relation("SystemUpdateAuthor")
   adminSmsSent                      AdminSmsMessage[]                @relation("AdminSmsSender")
   adminSmsReceived                  AdminSmsMessage[]                @relation("AdminSmsRecipient")
@@ -441,6 +442,30 @@ model PushDevice {
 
   @@index([userId])
   @@map("push_devices")
+}
+
+/// One installation of the mobile app, reported by the app on launch while
+/// signed in (PUT /app-installations). `installationId` is a random id the
+/// app generates once per install and keeps on the device, so reinstalling
+/// counts as a new installation; signing in as someone else on the same
+/// install moves the row to that user. Shown to admins under People -> App
+/// installs.
+model AppInstallation {
+  id             String       @id @default(uuid())
+  installationId String       @unique
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  platform       PushPlatform
+  appVersion     String?
+  buildVersion   String?
+  osVersion      String?
+  deviceModel    String?
+  firstSeenAt    DateTime     @default(now())
+  lastSeenAt     DateTime     @default(now())
+
+  @@index([userId])
+  @@index([lastSeenAt])
+  @@map("app_installations")
 }
 
 enum AdminSmsStatus {
@@ -703,6 +728,7 @@ enum OtpPurpose {
   TRAINING_ECONOMY_TOGGLE // step-up confirming the stake-and-payout training economy is being switched on or off platform-wide; bound to the DIRECTION so a code issued to switch it off cannot be replayed to switch it back on
   VDCL_PAYOUT_SUPPRESSION_TOGGLE // step-up confirming per-contributor token payouts are being switched off (or back on) for trainers holding an ACTIVE VDCL; bound to the DIRECTION, same as TRAINING_ECONOMY_TOGGLE
   ROYALTY_WITHDRAWAL // step-up confirming a Stream revenue-sharing payout. Its own purpose rather than borrowing WITHDRAWAL: the two debit DIFFERENT balance columns, and a code issued to move ordinary DL must not be replayable to move royalty DL
+  PAYOUT_ACCOUNT_DEFAULT // step-up confirming which saved payout account becomes the default withdrawal destination; bound to the account id so a code can't switch the default to a different account
 }
 
 enum ManualPhoneVerificationStatus {

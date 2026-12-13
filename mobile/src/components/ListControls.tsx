@@ -1,21 +1,33 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { radius, space, useTheme } from '../theme';
 
-/** The search box every list screen shares. Debounce the value before querying. */
+/**
+ * The search box every list screen shares. Debounce the value before
+ * querying. `trailing` sits to its right (the list's Download button).
+ */
 export function SearchBar({
   value,
   onChange,
   placeholder,
+  trailing,
 }: {
   value: string;
   onChange: (next: string) => void;
   placeholder: string;
+  trailing?: ReactNode;
 }) {
   const t = useTheme();
-  return (
-    <View style={[styles.search, { backgroundColor: t.surface, borderColor: t.line }]}>
+  const box = (
+    <View
+      style={[
+        styles.search,
+        { backgroundColor: t.surface, borderColor: t.line },
+        trailing ? { flex: 1 } : null,
+      ]}
+    >
       <Ionicons name="search" size={18} color={t.muted} />
       <TextInput
         value={value}
@@ -33,6 +45,13 @@ export function SearchBar({
           <Ionicons name="close-circle" size={18} color={t.muted} />
         </Pressable>
       ) : null}
+    </View>
+  );
+  if (!trailing) return box;
+  return (
+    <View style={styles.searchRow}>
+      {box}
+      {trailing}
     </View>
   );
 }
@@ -105,6 +124,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.md,
     minHeight: 46,
   },
+  searchRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   searchInput: { flex: 1, fontSize: 16, paddingVertical: space.sm },
   chips: { flexDirection: 'row', gap: space.sm },
   chip: {

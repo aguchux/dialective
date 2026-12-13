@@ -3,14 +3,12 @@ import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
-import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
 
 import { api } from '@/lib/api';
-import { WEB_BASE_URL } from '@/lib/config';
 
-import { pushTargetUrl } from './push-target';
+import { openNotificationTarget } from './open-target';
 
 /**
  * Push notifications. api sends through Expo's push service to the Expo push
@@ -36,10 +34,19 @@ async function registerForPush(): Promise<void> {
   if (!Device.isDevice) return;
 
   if (Platform.OS === 'android') {
-    // Must exist before the permission prompt on Android 13+.
+    // Must exist before the permission prompt on Android 13+. HIGH makes
+    // pushes pop up as heads-up banners while the trainer is in another app.
+    // Android never raises an existing channel's importance, so a channel
+    // created at DEFAULT by an older build is recreated once.
+    const existing = await Notifications.getNotificationChannelAsync('default');
+    if (existing && existing.importance < AndroidImportance.HIGH) {
+      await Notifications.deleteNotificationChannelAsync('default');
+    }
     await Notifications.setNotificationChannelAsync('default', {
       name: 'Updates',
-      importance: AndroidImportance.DEFAULT,
+      importance: AndroidImportance.HIGH,
+      vibrationPattern: [0, 200, 120, 200],
+      showBadge: true,
     });
   }
 
@@ -109,7 +116,6 @@ export function usePushNotifications(enabled: boolean) {
     // The hook replays the last tap after a relaunch until it's cleared.
     void Notifications.clearLastNotificationResponseAsync();
     void queryClient.invalidateQueries({ queryKey: ['notifications'] });
-    const url = pushTargetUrl(lastResponse.notification.request.content.data?.href, WEB_BASE_URL);
-    if (url) void WebBrowser.openBrowserAsync(url);
+    openNotificationTarget(lastResponse.notification.request.content.data?.href);
   }, [enabled, lastResponse, queryClient]);
 }

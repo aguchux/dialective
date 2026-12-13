@@ -7,7 +7,7 @@ import { Metric, MetricGrid, num } from '@/components/Metric';
 import { SubHeader } from '@/components/SubHeader';
 import { ErrorBanner } from '@/components/ui';
 import { ACTIVITY_FILTERS } from '@/features/wallet/ledger-labels';
-import { LedgerList } from '@/features/wallet/LedgerList';
+import { LedgerList, ledgerDownload } from '@/features/wallet/LedgerList';
 import { errorMessage } from '@/lib/errors';
 import { formatDl, formatMoney } from '@/lib/format';
 import { useDebounced } from '@/lib/hooks';
@@ -42,6 +42,12 @@ export default function TokensScreen() {
         onSearch={setSearch}
         searchPlaceholder="Search transactions"
         filters={ACTIVITY_FILTERS}
+        download={ledgerDownload(
+          'token-transactions',
+          '/wallet/activity',
+          q,
+          ACTIVITY_FILTERS[filterIndex].types,
+        )}
         filterIndex={filterIndex}
         onFilter={setFilterIndex}
         emptyText={q ? `No transactions match “${q}”.` : 'No transactions yet.'}

@@ -4,14 +4,16 @@ import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { useFeedback } from '@/components/feedback';
 import { Badge, Body, Button, Card, ErrorBanner, Field, Screen } from '@/components/ui';
 import { EndState, PlayButton, RecordControl, TermsStep } from '@/features/training/components';
 import { QracSheet } from '@/features/training/QracSheet';
 import { maxRecordingMs, requiresTypedResponse } from '@/features/training/training-rules';
 import { submitTake } from '@/features/training/upload';
 import { useHoldToRecord } from '@/features/training/useHoldToRecord';
+import { useLeaveGuard } from '@/features/training/useLeaveGuard';
 import { useTakeRecorder } from '@/features/training/useTakeRecorder';
 import { api } from '@/lib/api';
 import {
@@ -36,6 +38,7 @@ type Step = 'terms' | 'loading' | 'training' | 'unavailable' | 'courses' | 'bala
 
 export default function TrainScreen() {
   const t = useTheme();
+  const feedback = useFeedback();
   const queryClient = useQueryClient();
   const dashboard = useDashboard();
 
@@ -203,12 +206,14 @@ export default function TrainScreen() {
         responseText: needsText ? responseText.trim() : undefined,
       });
       setResult(saved);
+      feedback.success('Recording submitted', 'It will be scored shortly.');
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard });
       void queryClient.invalidateQueries({ queryKey: queryKeys.recordingsAll });
       void queryClient.invalidateQueries({ queryKey: queryKeys.report });
     } catch (err) {
       setError(errorMessage(err, 'Unable to submit the recording.'));
+      feedback.error('Recording not submitted', err);
     } finally {
       submittingRef.current = false;
       setSubmitting(false);
@@ -222,14 +227,24 @@ export default function TrainScreen() {
       router.back();
     };
     if (recorder.state === 'recording' || unsaved) {
-      Alert.alert('Leave training?', 'Your current recording has not been submitted.', [
-        { text: 'Stay', style: 'cancel' },
-        { text: 'Leave', style: 'destructive', onPress: () => void recorder.reset().then(leave) },
-      ]);
+      void feedback
+        .confirm({
+          title: 'Leave training?',
+          message: 'Your current recording has not been submitted and will be discarded.',
+          tone: 'danger',
+          icon: 'exit',
+          confirmLabel: 'Leave',
+          cancelLabel: 'Stay',
+        })
+        .then((ok) => {
+          if (ok) void recorder.reset().then(leave);
+        });
       return;
     }
     leave();
   }
+
+  useLeaveGuard(close);
 
   const canSkip =
     !!assignment && !loadingNext && !submitting && !result && recorder.state !== 'recording';

@@ -66,7 +66,7 @@ export function Screen({
   );
 }
 
-type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
+type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'destructive';
 
 export function Button({
   label,
@@ -93,6 +93,7 @@ export function Button({
     secondary: { bg: t.surface, fg: t.ink, border: t.line },
     ghost: { bg: 'transparent', fg: t.accent, border: 'transparent' },
     danger: { bg: t.surface, fg: t.danger, border: t.line },
+    destructive: { bg: t.danger, fg: '#ffffff', border: t.danger },
   };
   const c = palette[variant];
   const inactive = disabled || loading;

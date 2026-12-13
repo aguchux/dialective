@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Text } from 'react-native';
 
 import { useAuth } from '@/auth/AuthProvider';
+import { useFeedback } from '@/components/feedback';
 import { SubHeader } from '@/components/SubHeader';
 import { Body, Card, Checkbox, ErrorBanner, Screen } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -58,6 +59,7 @@ const GROUPS: { title: string; items: { key: PrefKey; label: string; hint: strin
 export default function NotificationSettingsScreen() {
   const t = useTheme();
   const { user, applyUser } = useAuth();
+  const feedback = useFeedback();
   const [pending, setPending] = useState<PrefKey | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [optimistic, setOptimistic] = useState<Partial<Record<PrefKey, boolean>>>({});
@@ -73,6 +75,7 @@ export default function NotificationSettingsScreen() {
       applyUser(updated);
     } catch (err) {
       setError(errorMessage(err, 'Unable to save that setting.'));
+      feedback.error('Setting not saved', err);
     } finally {
       setOptimistic((o) => {
         const { [key]: _done, ...rest } = o;

@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '@/auth/AuthProvider';
+import { useFeedback } from '@/components/feedback';
 import { Chips } from '@/components/ListControls';
 import { SelectField } from '@/components/SelectField';
 import { SubHeader } from '@/components/SubHeader';
@@ -28,18 +29,19 @@ import { queryKeys, usePayoutAccounts, usePublicSettings } from '@/lib/queries';
 import type { Bank, Country, OtpRequestResult, PayoutAccount } from '@/lib/types';
 import { radius, space, useTheme } from '@/theme';
 
-type Step = 'method' | 'details' | 'otp' | 'done';
+type Step = 'method' | 'details' | 'done';
 
 /**
- * Add a payout method in four steps, like the web wizard: country and
- * method, the account details, a 6-digit code bound to exactly those
- * details (POST /payout-accounts/setup/otp), then save. For a Flutterwave
+ * Add a payout method like the web wizard: country and method, the account
+ * details, then approval with a 6-digit code (bound to exactly those details)
+ * in a pull-up sheet, which saves the account. For a Flutterwave
  * bank account the api confirms the account with the bank on save and
  * returns the holder's name.
  */
 export default function AddPayoutAccountScreen() {
   const t = useTheme();
   const { user } = useAuth();
+  const feedback = useFeedback();
   const queryClient = useQueryClient();
   const settings = usePublicSettings();
   const existing = usePayoutAccounts();
@@ -65,9 +67,6 @@ export default function AddPayoutAccountScreen() {
   const [chain, setChain] = useState<StablecoinNetwork | ''>('');
   const [address, setAddress] = useState('');
   const [makeDefault, setMakeDefault] = useState(false);
-  const [otp, setOtp] = useState<{ id: string; seconds: number } | null>(null);
-  const [code, setCode] = useState('');
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<PayoutAccount | null>(null);
 
@@ -103,7 +102,12 @@ export default function AddPayoutAccountScreen() {
       }
     : null;
 
-  async function requestCode() {
+  /**
+   * Validates the form, then approves the save with a code in a pull-up
+   * sheet: the code is bound to exactly these details
+   * (POST /payout-accounts/setup/otp), and the save happens on approval.
+   */
+  async function confirmAndSave() {
     if (!form) return;
     const problem = formProblem(form);
     if (problem) {
@@ -115,45 +119,31 @@ export default function AddPayoutAccountScreen() {
       return;
     }
     setError(null);
-    setBusy(true);
-    try {
-      const result = await api.post<OtpRequestResult>('/payout-accounts/setup/otp', otpBody(form));
-      setOtp({ id: result.otpRequestId, seconds: result.expiresInSeconds });
-      setCode('');
-      setStep('otp');
-    } catch (err) {
-      setError(errorMessage(err, 'We could not send a code.'));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function save() {
-    if (!form || !otp) return;
-    if (!/^\d{6}$/.test(code)) {
-      setError('Enter the 6-digit code.');
-      return;
-    }
-    setError(null);
-    setBusy(true);
-    try {
-      const account = await api.post<PayoutAccount>(
-        '/payout-accounts',
-        createBody(form, { otpRequestId: otp.id, code }, makeDefault || firstAccount),
-      );
-      setSaved(account);
-      setStep('done');
-      void queryClient.invalidateQueries({ queryKey: queryKeys.payoutAccounts });
-    } catch (err) {
-      setError(errorMessage(err, 'We could not save this account.'));
-    } finally {
-      setBusy(false);
-    }
+    const account = await feedback.otp({
+      title: 'Approve this payout account',
+      sentTo: user?.phoneVerified ? 'your email and phone' : 'your email',
+      icon: 'shield-checkmark',
+      confirmLabel: 'Save payout account',
+      request: () => api.post<OtpRequestResult>('/payout-accounts/setup/otp', otpBody(form)),
+      verify: (code, otpRequestId) =>
+        api.post<PayoutAccount>(
+          '/payout-accounts',
+          createBody(form, { otpRequestId, code }, makeDefault || firstAccount),
+        ),
+      successToast: 'Payout account saved',
+    });
+    if (!account) return;
+    setSaved(account);
+    setStep('done');
+    void queryClient.invalidateQueries({ queryKey: queryKeys.payoutAccounts });
   }
 
   return (
     <Screen>
-      <SubHeader title="Add payout method" />
+      <SubHeader
+        title="Add payout method"
+        onBack={step === 'details' ? () => setStep('method') : undefined}
+      />
       <ErrorBanner message={error} />
 
       {step === 'method' ? (
@@ -338,41 +328,8 @@ export default function AddPayoutAccountScreen() {
               label="Make this my default"
             />
           ) : null}
-          <Button
-            label="Send confirmation code"
-            loading={busy}
-            onPress={() => void requestCode()}
-          />
+          <Button label="Review and approve" onPress={() => void confirmAndSave()} />
           <Button label="Back" variant="ghost" onPress={() => setStep('method')} />
-        </Card>
-      ) : null}
-
-      {step === 'otp' && otp ? (
-        <Card>
-          <Text style={{ color: t.ink, fontSize: 18, fontWeight: '900' }}>
-            Confirm this account
-          </Text>
-          <Body muted>
-            We sent a 6-digit code to confirm and save this account. It expires in{' '}
-            {Math.round(otp.seconds / 60)} minutes.
-          </Body>
-          <Field
-            label="Code"
-            value={code}
-            onChangeText={(v) => setCode(v.replace(/\D/g, '').slice(0, 6))}
-            keyboardType="number-pad"
-            autoComplete="one-time-code"
-            textContentType="oneTimeCode"
-            maxLength={6}
-          />
-          <Button label="Save payout account" loading={busy} onPress={() => void save()} />
-          <Button
-            label="Send a new code"
-            variant="secondary"
-            disabled={busy}
-            onPress={() => void requestCode()}
-          />
-          <Button label="Edit details" variant="ghost" onPress={() => setStep('details')} />
         </Card>
       ) : null}
 

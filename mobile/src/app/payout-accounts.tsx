@@ -1,11 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { Alert, Text, View } from 'react-native';
+import { useCallback } from 'react';
+import { Text, View } from 'react-native';
 
 import { useAuth } from '@/auth/AuthProvider';
+import { useFeedback } from '@/components/feedback';
 import { SubHeader } from '@/components/SubHeader';
-import { Badge, Body, Button, Card, ErrorBanner, Field, Screen } from '@/components/ui';
+import { Badge, Body, Button, Card, ErrorBanner, Screen } from '@/components/ui';
 import { api } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { formatDate, humanizeEnum } from '@/lib/format';
@@ -37,20 +38,18 @@ function describe(account: PayoutAccount): { title: string; detail: string } {
 }
 
 /**
- * Saved payout accounts: set the default, delete (email/SMS code, like the
- * web), or add a new one. Nothing here moves money; withdrawals use these
+ * Saved payout accounts: set the default or delete one (each approved with
+ * a code in a pull-up sheet), or add a new one. Nothing here moves money; withdrawals use these
  * accounts from the web wallet.
  */
 export default function PayoutAccountsScreen() {
   const t = useTheme();
   const { user } = useAuth();
+  const feedback = useFeedback();
   const queryClient = useQueryClient();
   const accounts = usePayoutAccounts();
-  const [error, setError] = useState<string | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
-  const [deleting, setDeleting] = useState<{ id: string; otpRequestId: string } | null>(null);
-  const [code, setCode] = useState('');
   const { refetch } = accounts;
+  const sentTo = user?.phoneVerified ? 'your email and phone' : 'your email';
 
   useFocusEffect(
     useCallback(() => {
@@ -58,72 +57,44 @@ export default function PayoutAccountsScreen() {
     }, [refetch]),
   );
 
-  async function act(id: string, action: () => Promise<unknown>, fallback: string) {
-    setError(null);
-    setBusyId(id);
-    try {
-      await action();
-      await queryClient.invalidateQueries({ queryKey: queryKeys.payoutAccounts });
-    } catch (err) {
-      setError(errorMessage(err, fallback));
-    } finally {
-      setBusyId(null);
-    }
+  const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.payoutAccounts });
+
+  // The default decides where withdrawals go, so switching it is approved
+  // with a code; api clears the old default in the same transaction.
+  async function makeDefault(account: PayoutAccount) {
+    const { title } = describe(account);
+    const done = await feedback.otp({
+      title: 'Make this your default?',
+      message: `${title} will receive your withdrawals by default.`,
+      icon: 'star',
+      confirmFirst: true,
+      sentTo,
+      confirmLabel: 'Make default',
+      request: () => api.post<OtpRequestResult>(`/payout-accounts/${account.id}/default/otp`),
+      verify: (code, otpRequestId) =>
+        api.post<PayoutAccount>(`/payout-accounts/${account.id}/default`, { otpRequestId, code }),
+      successToast: `${title} is now your default`,
+    });
+    if (done !== null) void refresh();
   }
 
-  // PATCH only sets the flag on one row, so clear the old default first.
-  const makeDefault = (account: PayoutAccount) =>
-    act(
-      account.id,
-      async () => {
-        const others = (accounts.data ?? []).filter((a) => a.isDefault && a.id !== account.id);
-        for (const other of others) {
-          await api.patch(`/payout-accounts/${other.id}`, { isDefault: false });
-        }
-        await api.patch(`/payout-accounts/${account.id}`, { isDefault: true });
-      },
-      'We could not change the default account.',
-    );
-
-  const startDelete = (account: PayoutAccount) =>
-    Alert.alert('Delete this payout method?', describe(account).title, [
-      { text: 'Keep', style: 'cancel' },
-      {
-        text: 'Send code',
-        style: 'destructive',
-        onPress: () =>
-          void act(
-            account.id,
-            async () => {
-              const otp = await api.post<OtpRequestResult>(
-                `/payout-accounts/${account.id}/delete/otp`,
-              );
-              setCode('');
-              setDeleting({ id: account.id, otpRequestId: otp.otpRequestId });
-            },
-            'We could not send a code.',
-          ),
-      },
-    ]);
-
-  const confirmDelete = () => {
-    if (!deleting) return;
-    if (!/^\d{6}$/.test(code)) {
-      setError('Enter the 6-digit code.');
-      return;
-    }
-    void act(
-      deleting.id,
-      async () => {
-        await api.delete(`/payout-accounts/${deleting.id}`, {
-          otpRequestId: deleting.otpRequestId,
-          code,
-        });
-        setDeleting(null);
-      },
-      'That code did not work.',
-    );
-  };
+  async function remove(account: PayoutAccount) {
+    const { title } = describe(account);
+    const done = await feedback.otp({
+      title: 'Delete this payout method?',
+      message: `${title} will be removed. You can add it again later.`,
+      icon: 'trash',
+      tone: 'danger',
+      confirmFirst: true,
+      sentTo,
+      confirmLabel: 'Delete payout method',
+      request: () => api.post<OtpRequestResult>(`/payout-accounts/${account.id}/delete/otp`),
+      verify: (code, otpRequestId) =>
+        api.delete(`/payout-accounts/${account.id}`, { otpRequestId, code }),
+      successToast: 'Payout method deleted',
+    });
+    if (done !== null) void refresh();
+  }
 
   const list = accounts.data ?? [];
 
@@ -131,8 +102,8 @@ export default function PayoutAccountsScreen() {
     <Screen refreshing={accounts.isRefetching} onRefresh={() => void refetch()}>
       <SubHeader title="Payout accounts" />
       <Body muted>
-        Where your withdrawals are paid. Adding an account needs a 6-digit code we send to your
-        verified phone or email.
+        Where your withdrawals are paid. Adding, deleting or changing the default account is
+        approved with a 6-digit code we send to your email.
       </Body>
       {!user?.phoneVerified ? (
         <Card>
@@ -140,33 +111,10 @@ export default function PayoutAccountsScreen() {
           <Button label="Verify phone" variant="secondary" onPress={() => router.push('/phone')} />
         </Card>
       ) : null}
-      <ErrorBanner message={error ?? (accounts.error ? errorMessage(accounts.error) : null)} />
-
-      {deleting ? (
-        <Card>
-          <Body>We sent a 6-digit code to confirm deleting this payout method.</Body>
-          <Field
-            label="Code"
-            value={code}
-            onChangeText={(v) => setCode(v.replace(/\D/g, '').slice(0, 6))}
-            keyboardType="number-pad"
-            autoComplete="one-time-code"
-            textContentType="oneTimeCode"
-            maxLength={6}
-          />
-          <Button
-            label="Delete payout method"
-            variant="danger"
-            loading={busyId === deleting.id}
-            onPress={confirmDelete}
-          />
-          <Button label="Keep it" variant="ghost" onPress={() => setDeleting(null)} />
-        </Card>
-      ) : null}
+      <ErrorBanner message={accounts.error ? errorMessage(accounts.error) : null} />
 
       {list.map((account) => {
         const { title, detail } = describe(account);
-        const busy = busyId === account.id;
         return (
           <Card key={account.id}>
             <View style={{ flexDirection: 'row', gap: space.sm, alignItems: 'center' }}>
@@ -207,16 +155,10 @@ export default function PayoutAccountsScreen() {
               <Button
                 label="Set as default"
                 variant="secondary"
-                loading={busy}
                 onPress={() => void makeDefault(account)}
               />
             ) : null}
-            <Button
-              label="Delete"
-              variant="danger"
-              disabled={busy}
-              onPress={() => startDelete(account)}
-            />
+            <Button label="Delete" variant="danger" onPress={() => void remove(account)} />
           </Card>
         );
       })}

@@ -6,7 +6,11 @@ import {
 } from '@nestjs/common';
 import { OtpPurpose } from '@dialectiva/db';
 import { PayoutAccountsController } from './payout-accounts.controller';
-import { payoutAccountDeleteContextHash, payoutAccountSetupContextHash } from './otp-context.util';
+import {
+  payoutAccountDefaultContextHash,
+  payoutAccountDeleteContextHash,
+  payoutAccountSetupContextHash,
+} from './otp-context.util';
 
 const OWNER_ID = 'trainer-1';
 const ACCOUNT_ID = 'account-1';
@@ -34,7 +38,14 @@ function setup(
           Promise.resolve({ id: ACCOUNT_ID, ...data }),
         ),
       delete: jest.fn().mockResolvedValue({ id: ACCOUNT_ID }),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      update: jest
+        .fn()
+        .mockImplementation(({ data }: { data: Record<string, unknown> }) =>
+          Promise.resolve({ ...(account ?? {}), ...data }),
+        ),
     },
+    $transaction: jest.fn((ops: unknown[]) => Promise.all(ops)),
     withdrawalRequest: {
       findFirst: jest.fn().mockResolvedValue(null),
     },
@@ -174,6 +185,83 @@ describe('PayoutAccountsController.remove', () => {
 
     await expect(
       controller.remove(req, ACCOUNT_ID, { otpRequestId: 'otp-1', code: '123456' }),
+    ).rejects.toThrow(ForbiddenException);
+    expect(otp.verify).not.toHaveBeenCalled();
+  });
+});
+
+describe('PayoutAccountsController default switch', () => {
+  it('issues a set-default OTP bound to this account', async () => {
+    const { controller, otp } = setup();
+
+    await controller.requestDefaultOtp(req, ACCOUNT_ID);
+
+    expect(otp.issueForUser).toHaveBeenCalledWith(
+      OWNER_ID,
+      OtpPurpose.PAYOUT_ACCOUNT_DEFAULT,
+      'trainer@example.com',
+      payoutAccountDefaultContextHash({ payoutAccountId: ACCOUNT_ID }),
+      'EMAIL',
+    );
+    expect(payoutAccountDefaultContextHash({ payoutAccountId: ACCOUNT_ID })).not.toBe(
+      payoutAccountDeleteContextHash({ payoutAccountId: ACCOUNT_ID }),
+    );
+  });
+
+  it('refuses a code for an account that is already the default', async () => {
+    const { controller, otp } = setup({
+      account: { id: ACCOUNT_ID, userId: OWNER_ID, type: 'BANK', isDefault: true },
+    });
+
+    await expect(controller.requestDefaultOtp(req, ACCOUNT_ID)).rejects.toThrow(
+      BadRequestException,
+    );
+    expect(otp.issueForUser).not.toHaveBeenCalled();
+  });
+
+  it('verifies the code, then clears other defaults and sets this one in one transaction', async () => {
+    const { controller, prisma, otp } = setup();
+
+    const result = await controller.setDefault(req, ACCOUNT_ID, {
+      otpRequestId: 'otp-1',
+      code: '123456',
+    });
+
+    expect(otp.verify).toHaveBeenCalledWith({
+      otpRequestId: 'otp-1',
+      userId: OWNER_ID,
+      purpose: OtpPurpose.PAYOUT_ACCOUNT_DEFAULT,
+      code: '123456',
+      contextHash: payoutAccountDefaultContextHash({ payoutAccountId: ACCOUNT_ID }),
+    });
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(prisma.payoutAccount.updateMany).toHaveBeenCalledWith({
+      where: { userId: OWNER_ID, isDefault: true, id: { not: ACCOUNT_ID } },
+      data: { isDefault: false },
+    });
+    expect(prisma.payoutAccount.update).toHaveBeenCalledWith({
+      where: { id: ACCOUNT_ID },
+      data: { isDefault: true },
+    });
+    expect(result).toMatchObject({ id: ACCOUNT_ID, isDefault: true });
+  });
+
+  it('changes nothing when the code fails', async () => {
+    const { controller, prisma, otp } = setup();
+    otp.verify.mockRejectedValue(new Error('Invalid or expired code'));
+
+    await expect(
+      controller.setDefault(req, ACCOUNT_ID, { otpRequestId: 'otp-1', code: '000000' }),
+    ).rejects.toThrow('Invalid or expired code');
+    expect(prisma.payoutAccount.update).not.toHaveBeenCalled();
+    expect(prisma.payoutAccount.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("rejects another trainer's account before consulting OTP", async () => {
+    const { controller, otp } = setup({ account: { id: ACCOUNT_ID, userId: 'someone-else' } });
+
+    await expect(
+      controller.setDefault(req, ACCOUNT_ID, { otpRequestId: 'otp-1', code: '123456' }),
     ).rejects.toThrow(ForbiddenException);
     expect(otp.verify).not.toHaveBeenCalled();
   });

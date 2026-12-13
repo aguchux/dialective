@@ -9,7 +9,7 @@ import { useLauncherClearance } from '@/components/launcher';
 import { Metric, MetricGrid, num } from '@/components/Metric';
 import { Card, ErrorBanner } from '@/components/ui';
 import { EARNING_FILTERS } from '@/features/wallet/ledger-labels';
-import { LedgerList } from '@/features/wallet/LedgerList';
+import { LedgerList, ledgerDownload } from '@/features/wallet/LedgerList';
 import { errorMessage } from '@/lib/errors';
 import { formatDl, formatMoney } from '@/lib/format';
 import { useDebounced } from '@/lib/hooks';
@@ -76,6 +76,12 @@ export default function EarningsScreen() {
         onSearch={setSearch}
         searchPlaceholder="Search earnings"
         filters={EARNING_FILTERS}
+        download={ledgerDownload(
+          'earnings',
+          '/wallet/earnings',
+          q,
+          EARNING_FILTERS[filterIndex].types,
+        )}
         filterIndex={filterIndex}
         onFilter={setFilterIndex}
         emptyText={

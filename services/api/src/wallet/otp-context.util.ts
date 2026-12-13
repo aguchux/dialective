@@ -69,6 +69,14 @@ export function payoutAccountDeleteContextHash(input: { payoutAccountId: string 
 }
 
 /**
+ * Binds a set-default code to one account. The purpose already differs from
+ * PAYOUT_ACCOUNT_DELETE's, so a delete code can't be replayed here either.
+ */
+export function payoutAccountDefaultContextHash(input: { payoutAccountId: string }): string {
+  return hashContext({ action: 'set-default', payoutAccountId: input.payoutAccountId });
+}
+
+/**
  * Generalized payout-account-setup OTP binding, covering every account type
  * -- previously only STABLECOIN_WALLET required this OTP (a trainer-typed
  * wallet address has no external verification step, unlike BANK/
@@ -217,11 +225,7 @@ export function adminActionContextHash(
     // code issued to suspend cannot be replayed to revoke.
     | {
         action:
-          | 'vdcl-suspend'
-          | 'vdcl-reinstate'
-          | 'vdcl-revoke'
-          | 'vdcl-withdraw'
-          | 'vdcl-reissue';
+          'vdcl-suspend' | 'vdcl-reinstate' | 'vdcl-revoke' | 'vdcl-withdraw' | 'vdcl-reissue';
         targetId: string;
       },
 ): string {

@@ -28,7 +28,13 @@ export default function TabsLayout() {
   const t = useTheme();
   return (
     <Tabs
-      screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: t.bg } }}
+      // Back (arrow or Android button) retraces the tabs visited, then Home.
+      backBehavior="history"
+      screenOptions={{
+        headerShown: false,
+        sceneStyle: { backgroundColor: t.bg },
+        animation: 'shift',
+      }}
       tabBar={(props) => <AppLauncher {...props} />}
     >
       <Tabs.Screen name="index" />

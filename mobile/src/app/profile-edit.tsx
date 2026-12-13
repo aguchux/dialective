@@ -4,6 +4,7 @@ import { useState } from 'react';
 
 import { useAuth } from '@/auth/AuthProvider';
 import { SelectField } from '@/components/SelectField';
+import { useFeedback } from '@/components/feedback';
 import { SubHeader } from '@/components/SubHeader';
 import { Body, Button, Card, ErrorBanner, Field, Screen } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -19,6 +20,7 @@ import { useTheme } from '@/theme';
 export default function ProfileEditScreen() {
   const t = useTheme();
   const { user, applyUser } = useAuth();
+  const feedback = useFeedback();
 
   const [firstName, setFirstName] = useState(user?.firstName ?? '');
   const [lastName, setLastName] = useState(user?.lastName ?? '');
@@ -55,8 +57,10 @@ export default function ProfileEditScreen() {
       });
       applyUser(next);
       setSaved(true);
+      feedback.success('Profile saved');
     } catch (err) {
       setError(errorMessage(err, 'Unable to save your profile.'));
+      feedback.error('Profile not saved', err);
     } finally {
       setBusy(false);
     }

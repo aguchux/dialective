@@ -28,7 +28,11 @@ import { PlatformSettingsService } from '../settings/platform-settings.service';
 import { OtpService } from '../otp/otp.service';
 import { resolveOtpDestination } from '../otp/otp.util';
 import { encryptPayoutField, maskAccountNumber } from '../common/payout-crypto.util';
-import { payoutAccountDeleteContextHash, payoutAccountSetupContextHash } from './otp-context.util';
+import {
+  payoutAccountDefaultContextHash,
+  payoutAccountDeleteContextHash,
+  payoutAccountSetupContextHash,
+} from './otp-context.util';
 import { FlutterwaveService } from './flutterwave.service';
 import { FlutterwaveV4Service, RecipientCountry } from './flutterwave-v4.service';
 import { StripeConnectService } from './stripe-connect.service';
@@ -464,6 +468,57 @@ export class PayoutAccountsController {
       where: { id },
       data: { isDefault: dto.isDefault },
     });
+    return toPublicPayoutAccount(account);
+  }
+
+  /**
+   * Step-up for switching the default payout account (the mobile app's path;
+   * the web still uses PATCH). The default decides where withdrawals go, so
+   * it gets the same unconditional OTP as delete, bound to the account id.
+   */
+  @Post(':id/default/otp')
+  @UseGuards(JwtAuthGuard, UserThrottlerGuard)
+  @Throttle({ default: { limit: 5, ttl: 60 * 60 * 1000 } })
+  async requestDefaultOtp(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
+    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: req.user.sub } });
+    const account = await this.requireOwnedAccount(req.user.sub, id);
+    if (account.isDefault) {
+      throw new BadRequestException('This is already your default payout account');
+    }
+    const { destination, channel } = await resolveOtpDestination(user, this.platformSettings);
+    return this.otp.issueForUser(
+      req.user.sub,
+      OtpPurpose.PAYOUT_ACCOUNT_DEFAULT,
+      destination,
+      payoutAccountDefaultContextHash({ payoutAccountId: id }),
+      channel,
+    );
+  }
+
+  /** Verifies the code, then makes this the only default in one transaction. */
+  @Post(':id/default')
+  @UseGuards(JwtAuthGuard, UserThrottlerGuard)
+  @Throttle({ default: { limit: 10, ttl: 60 * 60 * 1000 } })
+  async setDefault(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Body() body: ConfirmPayoutAccountDeleteDto,
+  ) {
+    await this.requireOwnedAccount(req.user.sub, id);
+    await this.otp.verify({
+      otpRequestId: body.otpRequestId,
+      userId: req.user.sub,
+      purpose: OtpPurpose.PAYOUT_ACCOUNT_DEFAULT,
+      code: body.code,
+      contextHash: payoutAccountDefaultContextHash({ payoutAccountId: id }),
+    });
+    const [, account] = await this.prisma.$transaction([
+      this.prisma.payoutAccount.updateMany({
+        where: { userId: req.user.sub, isDefault: true, id: { not: id } },
+        data: { isDefault: false },
+      }),
+      this.prisma.payoutAccount.update({ where: { id }, data: { isDefault: true } }),
+    ]);
     return toPublicPayoutAccount(account);
   }
 

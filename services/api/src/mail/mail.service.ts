@@ -423,10 +423,7 @@ export class MailService {
     );
   }
 
-  async sendConnectSpeakerDeclinedEmail(payload: {
-    email: string;
-    name: string;
-  }): Promise<void> {
+  async sendConnectSpeakerDeclinedEmail(payload: { email: string; name: string }): Promise<void> {
     await this.send(
       payload.email,
       'About your Connect 2026 speaker application',
@@ -577,7 +574,9 @@ export class MailService {
       'Your Dialect Library report (PDF)',
       `<p>Hi ${greeting},</p><p>Your requested Dialect Library account report is attached as a PDF.</p><p>You can also view it live any time at <a href="${reportsUrl}">${reportsUrl}</a>.</p>`,
       `Hi ${greeting},\n\nYour requested Dialect Library account report is attached as a PDF.\n\nYou can also view it live any time at ${reportsUrl}\n`,
-      { kind: 'sendTrainerReportPdfEmail', attachment: {
+      {
+        kind: 'sendTrainerReportPdfEmail',
+        attachment: {
           filename: 'dialect-library-report.pdf',
           content: payload.pdf,
           contentType: 'application/pdf',
@@ -793,6 +792,11 @@ function otpCopyForPurpose(purpose: OtpPurpose): { subject: string; intro: strin
       return {
         subject: 'Confirm payout account deletion',
         intro: 'Enter this code to confirm deleting this payout account.',
+      };
+    case 'PAYOUT_ACCOUNT_DEFAULT':
+      return {
+        subject: 'Confirm your default payout account',
+        intro: 'Enter this code to make this account your default for withdrawals.',
       };
     case 'PAYOUT_ACCOUNT_SETUP':
       return {
@@ -1060,10 +1064,7 @@ You can resume training right away.
 Go to your dashboard: ${dashboardUrl}`;
 }
 
-function p2pRevokedSummary(payload: {
-  offerCount: number;
-  tradeCount: number;
-}): string {
+function p2pRevokedSummary(payload: { offerCount: number; tradeCount: number }): string {
   const parts: string[] = [];
   if (payload.offerCount > 0) {
     parts.push(`${payload.offerCount} ${payload.offerCount === 1 ? 'offer' : 'offers'}`);
@@ -1148,9 +1149,7 @@ function connectSpeakerApprovedHtml(
   photoUrl: string,
   expiresAt: Date,
 ): string {
-  const topicLine = topic
-    ? `<p>Your talk: <strong>${escapeHtml(topic)}</strong></p>`
-    : '';
+  const topicLine = topic ? `<p>Your talk: <strong>${escapeHtml(topic)}</strong></p>` : '';
   return `<p>Hi ${escapeHtml(name)}, we are delighted to confirm you as a speaker at <strong>Dialect Library Connect 2026</strong>.</p>
 ${topicLine}
 <p>One thing we need from you: a photo for the event page.</p>
@@ -1218,11 +1217,7 @@ Upload your speaker photo: ${photoUrl}
 This link works until ${formatDeadline(expiresAt)}.`;
 }
 
-function connectReminderHtml(
-  name: string,
-  message: string | null,
-  topic: string | null,
-): string {
+function connectReminderHtml(name: string, message: string | null, topic: string | null): string {
   const note = message ? `<p>${escapeHtml(message).replace(/\n/g, '<br />')}</p>` : '';
   const topicLine = topic
     ? `<p>You are speaking on: <strong>${escapeHtml(topic)}</strong></p>`
@@ -1234,11 +1229,7 @@ ${note}
 <p>See you there.</p>`;
 }
 
-function connectReminderText(
-  name: string,
-  message: string | null,
-  topic: string | null,
-): string {
+function connectReminderText(name: string, message: string | null, topic: string | null): string {
   const note = message ? `\n${message}\n` : '';
   const topicLine = topic ? `\nYou are speaking on: ${topic}\n` : '';
   return `Hi ${name}, a reminder about Dialect Library Connect 2026.

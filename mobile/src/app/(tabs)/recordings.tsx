@@ -4,9 +4,10 @@ import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppHeader } from '@/components/AppHeader';
+import { DownloadButton } from '@/components/DownloadButton';
 import { Chips, SearchBar } from '@/components/ListControls';
 import { useLauncherClearance } from '@/components/launcher';
-import { RecordingList } from '@/features/recordings/RecordingList';
+import { RecordingList, recordingDownload } from '@/features/recordings/RecordingList';
 import { useDebounced } from '@/lib/hooks';
 import {
   RECORDING_FILTERS,
@@ -100,6 +101,7 @@ export default function RecordingsScreen() {
               placeholder={
                 kind === 'words' ? 'Search words and sentences' : 'Search prompts and topics'
               }
+              trailing={<DownloadButton spec={recordingDownload(kind, q, filter)} />}
             />
             <Chips options={FILTER_OPTIONS} value={filter} onChange={setFilter} />
           </View>

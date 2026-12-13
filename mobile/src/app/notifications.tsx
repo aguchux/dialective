@@ -1,7 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
-import { useCallback, type ComponentProps } from 'react';
+import { useCallback, useState, type ComponentProps } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -13,13 +12,18 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { DownloadButton, type DownloadSpec } from '@/components/DownloadButton';
+import { useFeedback } from '@/components/feedback';
+import { Chips, SearchBar } from '@/components/ListControls';
 import { SubHeader } from '@/components/SubHeader';
 import { Body, ErrorBanner } from '@/components/ui';
-import { pushTargetUrl } from '@/features/notifications/push-target';
+import { openNotificationTarget } from '@/features/notifications/open-target';
+import { appRouteFor, pushTargetUrl } from '@/features/notifications/push-target';
 import { WEB_BASE_URL } from '@/lib/config';
 import { errorMessage } from '@/lib/errors';
 import { formatDate } from '@/lib/format';
 import {
+  fetchNotificationsPage,
   useMarkAllNotificationsRead,
   useMarkNotificationRead,
   useNotifications,
@@ -36,12 +40,36 @@ const KIND_ICON: Record<SystemUpdateKind, IconName> = {
   MESSAGE: 'chatbubble-ellipses',
 };
 
+type Show = 'all' | 'unread' | 'read';
+const SHOW_OPTIONS: { key: Show; label: string }[] = [
+  { key: 'all', label: 'All' },
+  { key: 'unread', label: 'Unread' },
+  { key: 'read', label: 'Read' },
+];
+
+const NOTIFICATIONS_DOWNLOAD: DownloadSpec<InboxNotification> = {
+  slug: 'notifications',
+  noun: 'notifications',
+  fetchPage: fetchNotificationsPage,
+  columns: [
+    { header: 'Received', value: (n) => n.createdAt },
+    { header: 'Kind', value: (n) => n.update.kind },
+    { header: 'Title', value: (n) => n.update.title },
+    { header: 'Message', value: (n) => n.update.message },
+    { header: 'Link', value: (n) => n.update.href },
+    { header: 'Read at', value: (n) => n.readAt },
+  ],
+};
+
 /** The in-app inbox: the same SystemUpdate notifications as the web bell. */
 export default function NotificationsScreen() {
   const t = useTheme();
   const query = useNotifications();
   const markRead = useMarkNotificationRead();
   const markAll = useMarkAllNotificationsRead();
+  const feedback = useFeedback();
+  const [search, setSearch] = useState('');
+  const [show, setShow] = useState<Show>('all');
   const { refetch } = query;
 
   useFocusEffect(
@@ -50,13 +78,30 @@ export default function NotificationsScreen() {
     }, [refetch]),
   );
 
-  const items = query.data?.pages.flatMap((p) => p.items) ?? [];
+  const all = query.data?.pages.flatMap((p) => p.items) ?? [];
   const unread = query.data?.pages[0]?.unreadCount ?? 0;
+  const total = query.data?.pages[0]?.total;
+  const needle = search.trim().toLowerCase();
+  // The api has no search for the inbox, so this filters what has loaded;
+  // scrolling still loads older pages into the filter.
+  const items = all.filter(
+    (item) =>
+      (show === 'all' || (show === 'unread' ? !item.readAt : !!item.readAt)) &&
+      (!needle ||
+        item.update.title.toLowerCase().includes(needle) ||
+        item.update.message.toLowerCase().includes(needle)),
+  );
 
   function open(item: InboxNotification) {
     if (!item.readAt) markRead.mutate(item.id);
-    const url = pushTargetUrl(item.update.href, WEB_BASE_URL);
-    if (url) void WebBrowser.openBrowserAsync(url);
+    openNotificationTarget(item.update.href);
+  }
+
+  function markAllRead() {
+    markAll.mutate(undefined, {
+      onSuccess: () => feedback.success('All notifications marked as read'),
+      onError: (err) => feedback.error('Could not mark them as read', err),
+    });
   }
 
   return (
@@ -85,7 +130,7 @@ export default function NotificationsScreen() {
                 unread > 0 ? (
                   <Pressable
                     accessibilityRole="button"
-                    onPress={() => markAll.mutate()}
+                    onPress={markAllRead}
                     disabled={markAll.isPending}
                     hitSlop={8}
                   >
@@ -94,7 +139,17 @@ export default function NotificationsScreen() {
                 ) : undefined
               }
             />
-            {unread > 0 ? <Body muted>{unread} unread</Body> : null}
+            <SearchBar
+              value={search}
+              onChange={setSearch}
+              placeholder="Search notifications"
+              trailing={<DownloadButton spec={NOTIFICATIONS_DOWNLOAD} />}
+            />
+            <Chips options={SHOW_OPTIONS} value={show} onChange={setShow} />
+            <Body muted>
+              {total !== undefined ? `${total} notification${total === 1 ? '' : 's'}` : ''}
+              {unread > 0 ? ` · ${unread} unread` : ''}
+            </Body>
             {query.isError ? <ErrorBanner message={errorMessage(query.error)} /> : null}
           </View>
         }
@@ -104,7 +159,9 @@ export default function NotificationsScreen() {
           ) : (
             <View style={styles.empty}>
               <Ionicons name="notifications-off-outline" size={40} color={t.muted} />
-              <Body muted>You&apos;re all caught up.</Body>
+              <Body muted>
+                {needle || show !== 'all' ? 'No notifications match.' : 'You’re all caught up.'}
+              </Body>
             </View>
           )
         }
@@ -120,7 +177,8 @@ export default function NotificationsScreen() {
 function Row({ item, onPress }: { item: InboxNotification; onPress: () => void }) {
   const t = useTheme();
   const unread = !item.readAt;
-  const hasLink = !!pushTargetUrl(item.update.href, WEB_BASE_URL);
+  const inApp = !!appRouteFor(item.update.href, WEB_BASE_URL);
+  const hasLink = inApp || !!pushTargetUrl(item.update.href, WEB_BASE_URL);
   return (
     <Pressable
       accessibilityRole="button"
@@ -149,7 +207,9 @@ function Row({ item, onPress }: { item: InboxNotification; onPress: () => void }
           {formatDate(item.createdAt)}
         </Text>
       </View>
-      {hasLink ? <Ionicons name="open-outline" size={16} color={t.muted} /> : null}
+      {hasLink ? (
+        <Ionicons name={inApp ? 'chevron-forward' : 'open-outline'} size={16} color={t.muted} />
+      ) : null}
     </Pressable>
   );
 }
