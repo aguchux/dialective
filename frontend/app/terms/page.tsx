@@ -9,7 +9,7 @@ export const metadata = {
     'The terms governing your use of Dialect Library as a trainer, referrer, or data subscriber.',
 };
 
-const LAST_UPDATED = 'August 9, 2026';
+const LAST_UPDATED = 'December 13, 2026';
 
 export default function TermsPage() {
   return (
@@ -73,14 +73,24 @@ export default function TermsPage() {
           <section className="grid gap-2">
             <h2 className="text-xl font-black text-[#050505]">5. Wallet, DL, and payments</h2>
             <p>
-              Trainers may fund a platform wallet using USDC or USDT through our third-party payment
-              processor, NOWPayments. Deposits are converted to internal DL (short for
-              &quot;Dial,&quot; our token unit) at a fixed rate once payment is confirmed. DL is an
-              internal unit of account on Dialect Library and is not a cryptocurrency, security, or
-              transferable financial instrument outside the platform. Withdrawal requests are
-              reviewed manually and paid out to the crypto wallet address you provide; we may reject
-              a withdrawal request and reverse the associated DL debit at our discretion, including
-              where we suspect fraud or abuse.
+              Trainers earn DL (short for &quot;Dial,&quot; our token unit) for accepted training
+              work, and may also fund a platform wallet through our third-party payment processors,
+              such as NOWPayments for stablecoin payments and Flutterwave for card, bank, or
+              mobile-money payments where available. Deposits are converted to DL at a fixed rate
+              once payment is confirmed. DL is an internal unit of account on Dialect Library and is
+              not a cryptocurrency, security, or transferable financial instrument outside the
+              platform.
+            </p>
+            <p>
+              You may request a withdrawal of your available DL to a payout account you have saved
+              and confirmed in your account. Depending on your country and on the payout methods we
+              offer at the time, this may be a bank account, a mobile-money account, an account
+              connected through Stripe, or a stablecoin (USDT or USDC) wallet; the methods available
+              to you are shown when you withdraw, and we may add, pause, or withdraw any method.
+              Withdrawals require identity verification and are subject to the minimum amount shown
+              when you withdraw. Withdrawal requests are reviewed by our team and paid through the
+              method you chose; we may reject a withdrawal request and reverse the associated DL
+              debit at our discretion, including where we suspect fraud or abuse.
             </p>
           </section>
 
