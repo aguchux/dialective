@@ -1,5 +1,6 @@
 import {
   RecordingPresets,
+  getRecordingPermissionsAsync,
   requestRecordingPermissionsAsync,
   setAudioModeAsync,
   useAudioRecorder,
@@ -7,6 +8,7 @@ import {
   type RecordingOptions,
 } from 'expo-audio';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 
 import { NoiseAccumulator, classifyNoise, dbfsToLinear } from './training-rules';
 import type { NoiseRating } from '../../lib/types';
@@ -22,6 +24,22 @@ const VOICE_PRESET: RecordingOptions = {
 };
 
 export type TakeState = 'idle' | 'recording' | 'recorded';
+
+/**
+ * Microphone access as last read from the OS. `denied` can still be asked
+ * again in-app; `blocked` means the OS will no longer show its prompt
+ * (refused with "Don't ask again", or twice on Android), so only Settings
+ * can turn it back on.
+ */
+export type MicAccess = 'unknown' | 'granted' | 'denied' | 'blocked';
+
+/** Outcome of asking for the microphone from a record press. */
+export type MicRequest = 'ready' | 'just-granted' | 'denied' | 'blocked';
+
+function toAccess(p: { granted: boolean; canAskAgain: boolean }): MicAccess {
+  if (p.granted) return 'granted';
+  return p.canAskAgain ? 'denied' : 'blocked';
+}
 
 export interface Take {
   uri: string;
@@ -39,7 +57,7 @@ export function useTakeRecorder(maxMs: number) {
   const status = useAudioRecorderState(recorder, 100);
   const [state, setState] = useState<TakeState>('idle');
   const [take, setTake] = useState<Take | null>(null);
-  const [permissionDenied, setPermissionDenied] = useState(false);
+  const [mic, setMic] = useState<MicAccess>('unknown');
   const noise = useRef(new NoiseAccumulator());
   const stopping = useRef(false);
 
@@ -76,13 +94,55 @@ export function useTakeRecorder(maxMs: number) {
     if (state === 'recording' && status.durationMillis >= maxMs) void stop();
   }, [state, status.durationMillis, maxMs, stop]);
 
+  // Ask on arrival when the OS has never been asked, so the first press can
+  // record; re-read on return to the foreground (e.g. back from Settings).
+  useEffect(() => {
+    let alive = true;
+    const refresh = async (askIfNew: boolean) => {
+      let p = await getRecordingPermissionsAsync();
+      if (askIfNew && !p.granted && p.canAskAgain && p.status === 'undetermined') {
+        p = await requestRecordingPermissionsAsync();
+      }
+      if (alive) setMic(toAccess(p));
+    };
+    void refresh(true);
+    const sub = AppState.addEventListener('change', (next) => {
+      if (next === 'active') void refresh(false);
+    });
+    return () => {
+      alive = false;
+      sub.remove();
+    };
+  }, []);
+
+  /**
+   * Makes sure the microphone can be used, showing the OS prompt when it is
+   * still allowed to. `just-granted` means the prompt was on screen, so the
+   * press that triggered it is over and should not start a take.
+   */
+  const ensureMic = useCallback(async (): Promise<MicRequest> => {
+    const current = await getRecordingPermissionsAsync();
+    if (current.granted) {
+      setMic('granted');
+      return 'ready';
+    }
+    if (!current.canAskAgain) {
+      setMic('blocked');
+      return 'blocked';
+    }
+    const asked = await requestRecordingPermissionsAsync();
+    const access = toAccess(asked);
+    setMic(access);
+    if (access === 'granted') return 'just-granted';
+    return access === 'blocked' ? 'blocked' : 'denied';
+  }, []);
+
   const start = useCallback(async () => {
-    const permission = await requestRecordingPermissionsAsync();
+    const permission = await getRecordingPermissionsAsync();
     if (!permission.granted) {
-      setPermissionDenied(true);
+      setMic(toAccess(permission));
       return false;
     }
-    setPermissionDenied(false);
     await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
     noise.current.reset();
     setTake(null);
@@ -109,7 +169,8 @@ export function useTakeRecorder(maxMs: number) {
     elapsedMs,
     liveRating,
     liveLevel,
-    permissionDenied,
+    mic,
+    ensureMic,
     start,
     stop,
     reset,

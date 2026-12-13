@@ -86,6 +86,12 @@ for everything else.
   release before recording has started discards the half-started take. The
   time budget still auto-stops a long hold. Domain Conversation keeps a
   too-short take but won't submit it. Screen readers get a toggle action.
+- **Microphone access on the go.** A recording screen asks for the
+  microphone on arrival if the OS has never been asked. A press without
+  access vibrates and shows the OS prompt there and then; once allowed, the
+  next hold records. Only when the OS will no longer prompt ("Don't ask
+  again", or two refusals on Android) does a pull-up sheet offer Settings.
+  Access is re-read when the app returns to the foreground.
 - **Double-tap guard.** A ref blocks a second submit in the same tick, for the
   same reason as on the web: a second `upload-url` call would overwrite the
   assignment's key, and the first submit would then fail with a 403.

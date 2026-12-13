@@ -4,11 +4,17 @@ import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useFeedback } from '@/components/feedback';
 import { Badge, Body, Button, Card, ErrorBanner, Screen } from '@/components/ui';
-import { EndState, PlayButton, RecordControl, TermsStep } from '@/features/training/components';
+import {
+  EndState,
+  MicAccessCard,
+  PlayButton,
+  RecordControl,
+  TermsStep,
+} from '@/features/training/components';
 import { QracSheet } from '@/features/training/QracSheet';
 import { submitConversationTake } from '@/features/training/upload';
 import { useHoldToRecord } from '@/features/training/useHoldToRecord';
@@ -312,16 +318,7 @@ export default function ConversationScreen() {
             </Body>
           ) : null}
 
-          {recorder.permissionDenied ? (
-            <Card>
-              <Body>Microphone access is off. Turn it on in Settings to record.</Body>
-              <Button
-                label="Open Settings"
-                variant="secondary"
-                onPress={() => void Linking.openSettings()}
-              />
-            </Card>
-          ) : null}
+          <MicAccessCard mic={recorder.mic} onAllow={recorder.ensureMic} />
 
           <ErrorBanner message={error} />
 

@@ -1,7 +1,9 @@
 import * as Haptics from 'expo-haptics';
 import { useCallback, useRef, useState } from 'react';
+import { Linking } from 'react-native';
 
 import type { useTakeRecorder } from './useTakeRecorder';
+import { useFeedback } from '../../components/feedback';
 
 /** A press shorter than this is a tap, not a take: it is discarded with a hint. */
 const MIN_HOLD_MS = 400;
@@ -15,18 +17,66 @@ type Recorder = ReturnType<typeof useTakeRecorder>;
  * recording has begun is remembered and the half-started take is discarded.
  * The recorder's own `maxMs` ceiling still stops a take that is held too
  * long; the later release is then a no-op.
+ *
+ * Without microphone access a press buzzes and asks for it on the spot
+ * (the OS prompt), so the trainer can allow it without leaving the task.
+ * Only when the OS will no longer prompt does it offer Settings, in a
+ * pull-up sheet.
  */
 export function useHoldToRecord(recorder: Recorder, onBeforeStart?: () => void) {
   const holding = useRef(false);
   const starting = useRef(false);
   const startedAt = useRef(0);
   const [hint, setHint] = useState<string | null>(null);
-  const { start, stop, reset, isRecording } = recorder;
+  const feedback = useFeedback();
+  const { start, stop, reset, isRecording, mic, ensureMic } = recorder;
+
+  /** True when recording can start now; otherwise handles the asking. */
+  const micReady = useCallback(async () => {
+    if (mic === 'granted') return true;
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+    const outcome = await ensureMic();
+    if (outcome === 'ready') return true;
+    if (outcome === 'just-granted') {
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setHint('Microphone is on. Hold the button and speak.');
+    } else if (outcome === 'denied') {
+      setHint('Recording needs the microphone. Hold the button again to allow it.');
+    } else {
+      setHint('Microphone access is off for Dialect Library.');
+      const open = await feedback.confirm({
+        title: 'Turn on the microphone',
+        message:
+          'Your phone no longer shows the permission prompt for Dialect Library. Open Settings, tap Permissions, then allow Microphone.',
+        icon: 'mic',
+        confirmLabel: 'Open Settings',
+        cancelLabel: 'Not now',
+      });
+      if (open) void Linking.openSettings();
+    }
+    return false;
+  }, [ensureMic, feedback, mic]);
 
   const pressIn = useCallback(async () => {
     if (holding.current || starting.current) return;
+    // Held from here on: a release during the access check or the start
+    // below clears `holding`, and is seen after each await.
     holding.current = true;
     starting.current = true;
+    let ready = false;
+    try {
+      ready = await micReady();
+    } finally {
+      if (!ready) starting.current = false;
+    }
+    if (!ready) {
+      holding.current = false;
+      return;
+    }
+    if (!holding.current) {
+      starting.current = false;
+      return;
+    }
     setHint(null);
     onBeforeStart?.();
     let started = false;
@@ -48,7 +98,7 @@ export function useHoldToRecord(recorder: Recorder, onBeforeStart?: () => void) 
     }
     startedAt.current = Date.now();
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-  }, [onBeforeStart, reset, start]);
+  }, [micReady, onBeforeStart, reset, start]);
 
   const pressOut = useCallback(async () => {
     if (!holding.current) return;

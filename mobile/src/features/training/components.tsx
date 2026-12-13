@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { AudioPlayer, AudioStatus } from 'expo-audio';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 
 import { Body, Button, Card, Checkbox, ErrorBanner } from '../../components/ui';
@@ -10,6 +10,7 @@ import { openWeb } from '../../lib/links';
 import type { NoiseRating } from '../../lib/types';
 import { space, useTheme, type Palette } from '../../theme';
 import { noiseLabel } from './training-rules';
+import type { MicAccess, MicRequest } from './useTakeRecorder';
 
 // Pieces shared by every recording task (words, domain conversations):
 // the consent step, the big record button, playback, and end states.
@@ -323,3 +324,33 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
 });
+
+/**
+ * Shown while the microphone is off. `denied` asks again in-app (the OS
+ * prompt); `blocked` can only be fixed in Settings, because the OS will no
+ * longer show its prompt.
+ */
+export function MicAccessCard({
+  mic,
+  onAllow,
+}: {
+  mic: MicAccess;
+  onAllow: () => Promise<MicRequest>;
+}) {
+  if (mic !== 'denied' && mic !== 'blocked') return null;
+  const blocked = mic === 'blocked';
+  return (
+    <Card>
+      <Body>
+        {blocked
+          ? 'Microphone access is off for Dialect Library. Open Settings, tap Permissions, then allow Microphone.'
+          : 'Recording needs your microphone. Allow access to start.'}
+      </Body>
+      <Button
+        label={blocked ? 'Open Settings' : 'Allow microphone'}
+        variant="secondary"
+        onPress={() => void (blocked ? Linking.openSettings() : onAllow())}
+      />
+    </Card>
+  );
+}
