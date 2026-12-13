@@ -49,3 +49,8 @@ k8s/overlays/.deploy-tmp-*/
 # and friends). Never commit one.
 *kubeconfig*.yaml
 *kubeconfig*.yml
+
+# The Expo app lives in mobile/. Running eas from the repo root by mistake
+# writes these; they must never be committed.
+/app.json
+/eas.json
