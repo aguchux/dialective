@@ -566,7 +566,13 @@ payout accounts (OTP-gated add, delete and set-default, the same as the web;
 set-default is `POST /payout-accounts/:id/default{,/otp}`, and there is no
 other way to change it), security,
 and in-app account closure (`/auth/me/close` deactivates and marks the
-account CLOSED; by decision nothing is deleted and there is no purge job). Deposits
+account CLOSED at once; there is no automatic purge job). Closing, or an
+email to hello@dialectlibrary.com, is a deletion request: the team deletes the
+account within 30 days with the admin delete (`AuthService.deleteUser`, which
+also purges recording audio, identity-verification images and licence
+documents from Spaces). The public page `frontend/app/account-deletion/`
+(linked from both store listings) promises exactly this; change the two
+together. Deposits
 open the web app. Withdrawals are native (`withdraw.tsx`: a saved Nigerian bank
 account, mobile money elsewhere, or a USDT/USDC wallet, via
 `/wallet/withdrawals{,/otp}`), paid by the team, never a P2P sale; markets and

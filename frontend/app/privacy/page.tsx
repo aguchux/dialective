@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { Breadcrumbs } from '@/components/Breadcrumbs';
 import { LandingFooter } from '@/components/landing/LandingFooter';
 import { LandingHeader } from '@/components/landing/LandingHeader';
@@ -8,7 +9,7 @@ export const metadata = {
   description: 'How Dialect Library collects, uses, and protects your personal data.',
 };
 
-const LAST_UPDATED = 'August 9, 2026';
+const LAST_UPDATED = 'December 13, 2026';
 
 export default function PrivacyPage() {
   return (
@@ -131,10 +132,12 @@ export default function PrivacyPage() {
           <section className="grid gap-2">
             <h2 className="text-xl font-black text-[#050505]">7. Your rights</h2>
             <p>
-              You can review and update your profile information from your account, and you can
-              request deletion of your account and associated personal data by contacting us. Some
-              records — such as ledger entries needed for financial accuracy — may be retained as
-              required by law even after account deletion.
+              You can review and update your profile information from your account, and you can ask
+              us to delete your account and associated personal data. Our{' '}
+              <Link className="font-bold text-accent underline" href="/account-deletion">
+                account deletion page
+              </Link>{' '}
+              explains how, and what we delete and keep.
             </p>
           </section>
 

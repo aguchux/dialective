@@ -5,6 +5,7 @@ const footerLinks = [
   { href: '/learn', label: 'Learning Center' },
   { href: '/terms', label: 'Terms of Use' },
   { href: '/privacy', label: 'Privacy Policy' },
+  { href: '/account-deletion', label: 'Delete Account' },
   { href: '/cookies', label: 'Cookie Policy' },
   { href: '/refunds', label: 'Refund Policy' },
   { href: '/contact-us', label: 'Contact Us' },

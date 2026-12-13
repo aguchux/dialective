@@ -12,8 +12,10 @@ import { useTheme } from '@/theme';
 
 /**
  * In-app account closure (the store-required "delete account" entry). It
- * deactivates the account and marks it CLOSED; by decision, nothing is
- * deleted and there is no purge job, so the copy must not promise removal. The
+ * deactivates the account and marks it CLOSED at once. Closing is also a
+ * deletion request: the team deletes the account within 30 days with the admin
+ * delete, as the public /account-deletion web page says. There is no automatic
+ * purge job, so this screen's copy does not promise an immediate removal. The
  * same api flow as the web Security page, approved in the OTP pull-up sheet:
  * POST /auth/me/close/otp sends a code (always by email, and by SMS too when
  * the phone is verified), then POST /auth/me/close with the code closes the

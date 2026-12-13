@@ -55,6 +55,7 @@ import {
   avatarPublicUrl,
 } from './avatar';
 import { planWithdrawalReversal } from '../wallet/withdrawal-reversal.util';
+import { VDCL_DOCUMENTS_BUCKET } from '../vdcl/documents/vdcl-documents-bucket';
 
 const SMSLIVE247_NATIVE_OTP_REQUEST_ID = 'smslive247-native';
 
@@ -2327,6 +2328,7 @@ export class AuthService {
     }
 
     await this.deleteUserAudio(userId);
+    await this.deleteUserDocuments(userId);
     const avatar = await this.prisma.user.findUnique({
       where: { id: userId },
       select: { avatarKey: true },
@@ -2339,26 +2341,88 @@ export class AuthService {
 
   /**
    * Best-effort Spaces cleanup ahead of the cascading Prisma delete --
-   * without this, a deleted user's recording audio was previously orphaned
-   * in Spaces forever (the row disappears via onDelete: Cascade, but nothing
-   * ever deleted the actual object). A Spaces API failure here is logged and
-   * swallowed, not thrown -- account deletion must not be blockable by an
-   * unrelated storage-provider hiccup, matching this codebase's existing
-   * tolerance for non-critical cleanup steps.
+   * without this, a deleted user's files were orphaned in Spaces forever (the
+   * rows go via onDelete: Cascade/SetNull, but nothing deleted the objects).
+   * A Spaces API failure here is logged and swallowed, not thrown -- account
+   * deletion must not be blockable by an unrelated storage-provider hiccup,
+   * matching this codebase's existing tolerance for non-critical cleanup.
+   *
+   * Both recording kinds are covered (word/sentence and Domain Conversation).
+   * Their rows survive the user delete (onDelete: SetNull, so text and scores
+   * stay in the dataset unlinked from the person), so each row whose audio is
+   * gone is also stamped the way audio-retention-job stamps a purge: no
+   * bucket/key left pointing at a deleted object. A row whose delete failed
+   * keeps its key so the retention job or an admin can retry it. The public
+   * /account-deletion page (frontend) promises this; keep the two in step.
    */
   private async deleteUserAudio(userId: string): Promise<void> {
-    const wordRecordings = await this.prisma.wordRecording.findMany({
-      where: { userId, audioBucket: { not: null }, audioKey: { not: null } },
-      select: { audioBucket: true, audioKey: true },
-    });
+    const where = { userId, audioBucket: { not: null }, audioKey: { not: null } };
+    const select = { id: true, audioBucket: true, audioKey: true };
+    const [wordRecordings, conversations] = await Promise.all([
+      this.prisma.wordRecording.findMany({ where, select }),
+      this.prisma.domainConversationRecording.findMany({ where, select }),
+    ]);
 
-    for (const { audioBucket, audioKey } of wordRecordings) {
-      if (!audioBucket || !audioKey) continue;
+    const purge = async (
+      rows: { id: string; audioBucket: string | null; audioKey: string | null }[],
+    ) => {
+      const purged: string[] = [];
+      for (const { id, audioBucket, audioKey } of rows) {
+        if (!audioBucket || !audioKey) continue;
+        try {
+          await this.storage.deleteObject(audioBucket, audioKey);
+          purged.push(id);
+        } catch (err) {
+          this.logger.warn(
+            `Failed to delete audio object during user deletion: bucket=${audioBucket} key=${audioKey} err=${err}`,
+          );
+        }
+      }
+      return purged;
+    };
+
+    const [wordIds, conversationIds] = [await purge(wordRecordings), await purge(conversations)];
+    const data = { audioBucket: null, audioKey: null, audioDeletedAt: new Date() };
+    if (wordIds.length) {
+      await this.prisma.wordRecording.updateMany({ where: { id: { in: wordIds } }, data });
+    }
+    if (conversationIds.length) {
+      await this.prisma.domainConversationRecording.updateMany({
+        where: { id: { in: conversationIds } },
+        data,
+      });
+    }
+  }
+
+  /**
+   * Identity-verification capture images and the signed licence PDF/PNG. Their
+   * rows cascade away with the user (KycVerification, VdclAgreement), so the
+   * objects are removed first, best effort, like deleteUserAudio.
+   */
+  private async deleteUserDocuments(userId: string): Promise<void> {
+    const [evidence, licences] = await Promise.all([
+      this.prisma.kycCaptureEvidence.findMany({
+        where: { kycVerification: { userId } },
+        select: { bucket: true, key: true },
+      }),
+      this.prisma.vdclVersion.findMany({
+        where: { agreement: { contributorId: userId } },
+        select: { pdfKey: true, pngKey: true },
+      }),
+    ]);
+    const objects = [
+      ...evidence.map(({ bucket, key }) => ({ bucket, key })),
+      ...licences
+        .flatMap(({ pdfKey, pngKey }) => [pdfKey, pngKey])
+        .filter((key): key is string => !!key)
+        .map((key) => ({ bucket: VDCL_DOCUMENTS_BUCKET, key })),
+    ];
+    for (const { bucket, key } of objects) {
       try {
-        await this.storage.deleteObject(audioBucket, audioKey);
+        await this.storage.deleteObject(bucket, key);
       } catch (err) {
         this.logger.warn(
-          `Failed to delete audio object during user deletion: bucket=${audioBucket} key=${audioKey} err=${err}`,
+          `Failed to delete document object during user deletion: bucket=${bucket} key=${key} err=${err}`,
         );
       }
     }

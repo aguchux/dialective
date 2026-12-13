@@ -8,6 +8,7 @@ import { contributorShortId } from '../compilation/vdcl-keys';
 import { issueVerificationToken, verificationUrl } from './verification-token.util';
 import { VdclDocumentData, renderVdclPdf } from './vdcl-pdf.util';
 import { renderVdclCertificatePng } from './vdcl-png.util';
+import { VDCL_DOCUMENTS_BUCKET } from './vdcl-documents-bucket';
 
 /**
  * Documents share the one Spaces bucket every other feature uses, separated
@@ -19,7 +20,7 @@ import { renderVdclCertificatePng } from './vdcl-png.util';
  * Objects are written private; the prefix is not the access control, the
  * lack of a public-read ACL is.
  */
-const DOCUMENTS_BUCKET = process.env.SPACES_VDCL_DOCUMENTS_BUCKET ?? 'golojan-do-s3-bucket';
+const DOCUMENTS_BUCKET = VDCL_DOCUMENTS_BUCKET;
 
 function sha256(buf: Buffer): string {
   return createHash('sha256').update(buf).digest('hex');

@@ -176,9 +176,9 @@ icons. Swap them for real captures from a test account whenever you like.
 - **Contact email:** hello@dialectlibrary.com · **Website:** https://www.dialectlibrary.com
 - **Support URL (App Store):** https://www.dialectlibrary.com/faq (or `/contact-us`)
 - **Privacy policy:** https://www.dialectlibrary.com/privacy
-- **Account deletion URL (Play, required):** none exists yet. Play needs a public web page where someone can ask for
-  their account and data to be deleted without the app, and both stores need in-app deletion. Today the app's
-  "Close account" only deactivates the account (`/auth/me/close`), so this has to be settled before submitting.
+- **Account deletion URL (Play, required):** https://www.dialectlibrary.com/account-deletion. In-app path: Profile →
+  Security → Close account. Closing (or emailing hello@dialectlibrary.com) is a deletion request, and the team
+  deletes the account within 30 days with the admin delete; the page says what is deleted and kept.
 - **Sign-in for review:** give both stores a test trainer account (email and password) that has finished onboarding,
   with phone verification done, so reviewers can reach training without an SMS code.
 - **Microphone:** the app records audio only while the record button is held; say so in App Review notes and the
