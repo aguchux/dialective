@@ -45,12 +45,32 @@ yarn-error.*
 /android
 
 # Credentials: never commit, never upload to EAS
-# (see AGENTS.md "Production credentials")
+# (see AGENTS.md "Production credentials"). Patterns are broad on purpose so a
+# re-downloaded copy ("google-services (1).json", a new AuthKey) is caught too.
 *firebase-adminsdk*.json
-google-service-account*.json
-google-services.json
-GoogleService-Info.plist
+*service-account*.json
+google-services*.json
+GoogleService-Info*.plist
 AuthKey_*.p8
+*.keystore
+credentials.json
+.env
+.env.*
+!.env.example
 
-# Store listing artwork (about 40 MB of PNGs): committed, but never part of a build.
+# Editors and local agent settings
+.vscode/
+.idea/
+.claude/settings.local.json
+Thumbs.db
+
+# Committed, but never part of a build
 store-listing/
+scripts/
+.claude/
+/AGENTS.md
+/README.md
+eslint.config.js
+**/*.test.ts
+**/*.test.tsx
+**/__tests__/

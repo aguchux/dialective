@@ -164,8 +164,18 @@ the git root, which uploads every service, and on Windows fails on the
 repo's `.agents/skills` symlinks (EPERM). In no-VCS mode it uploads only
 `mobile/`, minus what `.easignore` excludes. EAS reads `.easignore` instead
 of `.gitignore`, so it repeats `.gitignore` in full (every credential file
-included) and adds `store-listing/`; anything added to `.gitignore` must be
-added there too.
+included) and adds what is committed but never built: `store-listing/`,
+`scripts/`, `.claude/`, this file, the ESLint config and the tests. Anything
+added to `.gitignore` must be added there too.
+
+Versions: the store-facing version (`expo.version` in `app.json`) is bumped
+with `npm run version:patch` (or `version:minor`, `version:major`,
+`version:set -- x.y.z`; add `--dry-run` to preview), which keeps
+`package.json` and `package-lock.json` in step. Bump it before each store
+release; the App Store refuses a build whose version was already released.
+Build numbers (Android `versionCode`, iOS `buildNumber`) are not in the repo:
+`appVersionSource` is `remote`, and the `production` profile auto-increments
+them on EAS.
 
 Store listing images (both stores) and the listing copy live in
 `store-listing/` (`LISTING.md`, drawn by `node store-listing/render.mjs

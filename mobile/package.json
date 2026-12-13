@@ -44,7 +44,11 @@
     "typecheck": "tsc --noEmit",
     "lint": "expo lint",
     "test": "node --test --experimental-strip-types src/**/*.test.ts",
-    "doctor": "expo-doctor"
+    "doctor": "expo-doctor",
+    "version:patch": "node scripts/bump-version.mjs patch",
+    "version:minor": "node scripts/bump-version.mjs minor",
+    "version:major": "node scripts/bump-version.mjs major",
+    "version:set": "node scripts/bump-version.mjs"
   },
   "private": true
 }
