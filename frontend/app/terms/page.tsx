@@ -78,10 +78,12 @@ export default function TermsPage() {
               cryptocurrency, security, or transferable financial instrument outside the platform.
             </p>
             <p>
-              Dialect Library does not sell DL. Adding funds to a wallet was retired on December 13,
-              2026: you cannot buy, top up, or fund DL from us on our website or in our mobile apps.
-              You earn DL through accepted training work and the bonuses described in these Terms.
-              Any payment started before that date is still credited once its processor confirms it.
+              DL cannot be bought. Adding funds to a wallet was retired on December 13, 2026, and
+              the peer-to-peer DL market closed to new trades on December 14, 2026: you cannot buy,
+              top up, or fund DL on our website or in our mobile apps, from us or from another
+              member. You earn DL through accepted training work and the bonuses described in these
+              Terms, and you can withdraw it as described below. A payment started, or a
+              peer-to-peer trade opened, before those dates is still completed.
             </p>
             <p>
               You may request a withdrawal of your available DL to a payout account you have saved
@@ -129,8 +131,8 @@ export default function TermsPage() {
             <h2 className="text-xl font-black text-[#050505]">9. Platform changes</h2>
             <p>
               Dialect Library is under active development. Features described on the site —
-              including scoring, reward pools, and peer-to-peer DL resale — may not yet be fully
-              available and are subject to change as the platform evolves.
+              including scoring and reward pools — may not yet be fully available and are subject to
+              change as the platform evolves.
             </p>
           </section>
 

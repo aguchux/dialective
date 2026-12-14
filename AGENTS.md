@@ -306,6 +306,15 @@ A referral/token-distribution network layered on top of the wallet: a trainer ca
 
 ### P2P escrow market (`services/api/src/p2p/`)
 
+**Closed to new trades on 2026-12-14** (nobody can buy DL, from the platform
+or from another member). `P2P_MARKET_CLOSED` in `p2p.service.ts` makes
+`requireMarketEnabled` answer 410, so posting, editing and accepting an offer
+and their trade OTP are refused whatever `P2PMarketSettings` says. Mark paid,
+release, dispute, cancel and delete still work so open trades finish and held
+DL comes back; the web market page is a "closed" notice that links to My
+trades & posts. The design below describes the escrow lifecycle those open
+trades still follow. Don't reopen the market without a product decision.
+
 The P2P token market is a **two-sided internal escrow system**, not an on-chain market and not an automated fiat payment rail. Trainers can post either:
 
 - `SELL` offers: tokens lock immediately when the offer is created (seller must have a saved enabled `UserPaymentMethod`).

@@ -4755,14 +4755,15 @@ function WithdrawTokensDialog({
   const withdrawButtonClassName =
     'mt-0.5 inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-lg border border-line bg-surface px-3 text-sm font-extrabold text-ink hover:bg-surface-muted md:px-4';
 
-  // While platform withdrawals are disabled (P2P transition), skip the
-  // dialog entirely and send the trainer straight to the market's Sell DL
-  // tab -- the withdrawal flow itself has nothing to offer them right now.
+  // While platform withdrawals are paused the button stays visible but
+  // disabled. The P2P market closed on 2026-12-14, so there is no longer a
+  // market to send the trainer to instead.
   if (withdrawalsGloballyDisabled) {
     return (
       <button
-        className={withdrawButtonClassName}
-        onClick={() => router.push('/dashboard/markets?create=sell')}
+        className={`${withdrawButtonClassName} cursor-not-allowed opacity-50`}
+        disabled
+        title={publicSettings?.withdrawalsDisabledMessage ?? 'Withdrawals are paused for now.'}
         type="button"
       >
         <ArrowUpRight className="size-4" aria-hidden="true" />{' '}

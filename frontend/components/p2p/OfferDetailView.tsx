@@ -8,15 +8,12 @@ import { Avatar, cardClass, formatDateTime } from '@/components/dashboard/shared
 import { formatCompactNumber } from '@/lib/format';
 import { CountryFlag } from '@/components/ui/CountryFlag';
 import { ActionButton } from '@/components/ui/ActionButton';
-import { AcceptOfferDialogs } from '@/components/p2p/AcceptOfferDialogs';
-import { useAcceptOffer } from '@/components/p2p/useAcceptOffer';
 import {
   P2POffer,
   normalizeErrorMessage,
   useDeleteP2POfferMutation,
   useGetMeQuery,
   useGetP2POfferQuery,
-  useGetP2PSettingsQuery,
   useUpdateP2POfferMutation,
 } from '@/store/api';
 
@@ -50,16 +47,8 @@ export function OfferDetailView({ offerId }: { offerId: string }) {
 
   const { data: offer, isLoading, error } = useGetP2POfferQuery(offerId);
   const { data: me } = useGetMeQuery();
-  const { data: settings } = useGetP2PSettingsQuery();
-  const tradesBase = pathname?.startsWith('/distributor') ? '/distributor' : '/dashboard';
-  // Straight to the new trade: that page is where payment, chat and dispute
-  // live, so it is the only useful destination after committing.
-  const flow = useAcceptOffer({
-    onAccepted: (trade) => router.push(`${tradesBase}/trades/${trade.id}`),
-  });
 
   const isOwnOffer = offer?.userId === me?.id;
-  const isTradeable = offer?.status === 'ACTIVE';
   const priceEach =
     offer && Number(offer.tokenAmount) > 0
       ? Number(offer.fiatAmount) / Number(offer.tokenAmount)
@@ -96,9 +85,7 @@ export function OfferDetailView({ offerId }: { offerId: string }) {
           <div className={`${cardClass} grid gap-5 p-5`}>
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
-                <p className="text-3xl font-black">
-                  {formatCompactNumber(offer.tokenAmount)} DL
-                </p>
+                <p className="text-3xl font-black">{formatCompactNumber(offer.tokenAmount)} DL</p>
                 <p className="mt-1 text-lg font-extrabold text-ink">
                   {Number(offer.fiatAmount).toLocaleString()} {offer.fiatCurrency}
                 </p>
@@ -181,41 +168,15 @@ export function OfferDetailView({ offerId }: { offerId: string }) {
             <div className="border-t border-line pt-4">
               {isOwnOffer ? (
                 <OwnerActions offer={offer} onDeleted={() => router.push(marketHref)} />
-              ) : !isTradeable ? (
-                <p className="text-sm font-bold text-muted">
-                  This post is no longer available to trade.
-                </p>
               ) : (
-                <>
-                  {flow.error && (
-                    <div className="mb-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm font-bold text-red-700">
-                      {flow.error}
-                    </div>
-                  )}
-                  <ActionButton
-                    className="inline-flex min-h-12 items-center justify-center rounded-lg bg-accent px-6 font-extrabold text-white hover:bg-accent-dark disabled:cursor-not-allowed disabled:opacity-50"
-                    onClick={() => void flow.accept(offer)}
-                    pending={flow.accepting}
-                    pendingLabel="Starting trade"
-                    type="button"
-                  >
-                    {offer.type === 'SELL' ? 'Buy this DL' : 'Sell DL to this trader'}
-                  </ActionButton>
-                  <p className="mt-2 text-xs text-muted">
-                    You&rsquo;ll confirm before anything is committed
-                    {settings?.paymentWindowMinutes
-                      ? `, then aim to pay within ${settings.paymentWindowMinutes} minutes`
-                      : ''}
-                    .
-                  </p>
-                </>
+                <p className="text-sm font-bold text-muted">
+                  The DL market has closed, so this post can no longer be traded.
+                </p>
               )}
             </div>
           </div>
         </>
       )}
-
-      <AcceptOfferDialogs flow={flow} />
     </div>
   );
 }

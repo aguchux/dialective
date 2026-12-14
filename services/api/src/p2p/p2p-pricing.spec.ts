@@ -1,4 +1,4 @@
-import { UnprocessableEntityException } from '@nestjs/common';
+import { GoneException } from '@nestjs/common';
 import { P2PService } from './p2p.service';
 
 const decimal = (value: number) => ({ toString: () => String(value), toNumber: () => value });
@@ -79,61 +79,34 @@ function setup(options: { currency?: string; exchangeRate?: number } = {}) {
     getMinCompletedTasksForWithdrawal: jest.fn().mockResolvedValue(100),
     getTokenUsdRate: jest.fn().mockResolvedValue(0.1),
   };
-  const service = new P2PService(prisma, {} as never, platformSettings as never, {} as never, { sendP2PRevokedEmail: jest.fn().mockResolvedValue(undefined) } as never);
+  const service = new P2PService(
+    prisma,
+    {} as never,
+    platformSettings as never,
+    {} as never,
+    { sendP2PRevokedEmail: jest.fn().mockResolvedValue(undefined) } as never,
+  );
   jest.spyOn(service as any, 'getOfferForUser').mockResolvedValue({ id: 'offer-1' });
   return { service, prisma };
 }
 
 describe('P2PService server-owned offer pricing', () => {
-  it('snapshots USD and derives local currency without trusting a client fiat amount', async () => {
+  // The P2P market closed to new trades on 2026-12-14 (P2P_MARKET_CLOSED):
+  // posting any offer is refused before pricing or escrow is touched.
+  it.each(['SELL', 'BUY'])('refuses a new %s offer now the market has closed', async (type) => {
     const { service, prisma } = setup();
-
-    await service.createOffer('user-1', {
-      type: 'SELL',
-      tokenAmount: 100,
-      fiatAmount: 999999,
-      fiatCurrency: 'NGN',
-      paymentMethod: 'BANK_TRANSFER',
-      paymentMethodIds: ['account-1'],
-    } as never);
-
-    expect(prisma.p2PTokenOffer.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({ usdAmount: 10, fiatAmount: 15000, fiatCurrency: 'NGN' }),
-      }),
-    );
-  });
-
-  it('treats USDT as a 1:1 USD settlement currency', async () => {
-    const { service, prisma } = setup({ currency: 'USDT' });
-
-    await service.createOffer('user-1', {
-      type: 'SELL',
-      tokenAmount: 25,
-      fiatCurrency: 'USDT',
-      paymentMethod: 'STABLECOIN',
-      paymentMethodIds: ['account-1'],
-    } as never);
-
-    expect(prisma.p2PTokenOffer.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({ usdAmount: 2.5, fiatAmount: 2.5, fiatCurrency: 'USDT' }),
-      }),
-    );
-  });
-
-  it('rejects a sell offer whose payout account cannot receive the selected currency', async () => {
-    const { service } = setup({ currency: 'USDT' });
 
     await expect(
       service.createOffer('user-1', {
-        type: 'SELL',
-        tokenAmount: 25,
+        type,
+        tokenAmount: 100,
         fiatCurrency: 'NGN',
         paymentMethod: 'BANK_TRANSFER',
         paymentMethodIds: ['account-1'],
       } as never),
-    ).rejects.toThrow(UnprocessableEntityException);
+    ).rejects.toThrow(GoneException);
+    expect(prisma.p2PTokenOffer.create).not.toHaveBeenCalled();
+    expect(prisma.wallet.updateMany).not.toHaveBeenCalled();
   });
 
   it('returns country currency first and includes enabled stablecoin quotes', async () => {

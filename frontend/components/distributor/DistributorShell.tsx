@@ -37,7 +37,7 @@ const navItems = [
   { href: '/distributor/network', label: 'Network', icon: Network },
   { href: '/distributor/sub-distributors', label: 'Sub-distributors', icon: Users },
   { href: '/distributor/tokens', label: 'Tokens', icon: WalletCards },
-  { href: '/distributor/market', label: 'Market', icon: Store },
+  { href: '/distributor/market-activity', label: 'My trades', icon: Store },
   { href: '/distributor/profile', label: 'Profile', icon: UserCircle },
 ];
 

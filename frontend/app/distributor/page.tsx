@@ -124,9 +124,9 @@ export default function DistributorDashboardPage() {
 
             <a
               className="inline-flex min-h-11 w-fit items-center justify-center gap-2 rounded-lg bg-accent px-4 font-extrabold text-white no-underline hover:bg-accent-dark"
-              href="/distributor/market"
+              href="/distributor/market-activity"
             >
-              Open token market <ArrowRight className="size-4" />
+              My trades &amp; posts <ArrowRight className="size-4" />
             </a>
           </>
         )}

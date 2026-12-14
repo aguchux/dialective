@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ForbiddenException,
+  GoneException,
   Injectable,
   Logger,
   NotFoundException,
@@ -103,6 +104,9 @@ function isSettledTradeStatus(status: P2PTradeStatus): boolean {
     status === P2PTradeStatus.EXPIRED
   );
 }
+
+/** The P2P market closed to new trades on 2026-12-14; see requireMarketEnabled. */
+export const P2P_MARKET_CLOSED = true;
 
 @Injectable()
 export class P2PService {
@@ -1998,7 +2002,20 @@ export class P2PService {
     });
   }
 
+  /**
+   * The P2P market closed to new trades on 2026-12-14: nobody can buy DL,
+   * from Dialect Library or from another member. Posting, editing and
+   * accepting an offer (and their trade OTP) all come through here, so all of
+   * them answer 410 whatever the admin settings say. Trades already open
+   * still finish -- mark paid, release, dispute and cancel do not call this --
+   * and deleting a post still returns its held DL.
+   */
   private async requireMarketEnabled(type: P2POfferType) {
+    if (P2P_MARKET_CLOSED) {
+      throw new GoneException(
+        'The DL market has closed. DL can no longer be bought or sold between members.',
+      );
+    }
     const settings = await this.settingsRow();
     if (!settings.enabled) throw new UnprocessableEntityException('P2P token market is disabled');
     if (type === P2POfferType.SELL && !settings.sellOffersEnabled) {
