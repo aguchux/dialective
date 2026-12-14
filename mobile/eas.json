@@ -41,9 +41,10 @@
         "releaseStatus": "draft"
       },
       "ios": {
-        "ascApiKeyPath": "./AuthKey_XNG6D2JGDQ.p8",
+        "ascAppId": "6846816124",
         "ascApiKeyId": "XNG6D2JGDQ",
-        "ascApiKeyIssuerId": "$ASC_API_KEY_ISSUER_ID"
+        "ascApiKeyIssuerId": "0907cace-edd0-438c-9973-4a1d6bcb7d5c",
+        "ascApiKeyPath": "C:/Users/aguch/dialectlibrary/AuthKey_XNG6D2JGDQ.p8"
       }
     }
   }

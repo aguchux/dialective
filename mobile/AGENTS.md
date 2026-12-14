@@ -211,7 +211,7 @@ never commit them or paste their contents anywhere.
 | `GoogleService-Info.plist`              | Firebase iOS client config                      | Not used: iOS push goes through APNs via Expo, not the Firebase SDK                                                         |
 | `dialectlibrary-firebase-adminsdk.json` | Firebase service account (FCM sender)           | Upload once to EAS as the **FCM V1** key (`eas credentials` → Android → production → Push Notifications). Not used by `api` |
 | `google-service-account.json`           | Play Console service account (`play-publisher`) | `eas submit` Android (`submit.production.android.serviceAccountKeyPath`)                                                    |
-| `AuthKey_XNG6D2JGDQ.p8`                 | App Store Connect API key                       | `eas submit` iOS; also set `ASC_API_KEY_ISSUER_ID` in your shell (`eas.json` reads it as `$ASC_API_KEY_ISSUER_ID`)          |
+| `AuthKey_XNG6D2JGDQ.p8`                 | App Store Connect API key                       | `eas submit` iOS; kept outside the repo at `C:/Users/aguch/dialectlibrary/`, the path `eas.json` gives with the app and issuer ids |
 
 ## Push notifications
 
